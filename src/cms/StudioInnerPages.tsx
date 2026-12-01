@@ -20,65 +20,6 @@ interface StudioInnerPagesProps {
   setImagePopup: (popup: { sectionKey: string; fieldKey: string; currentSrc: string } | null) => void;
 }
 
-const SAMPLE_PRODUCTS = [
-  {
-    name: "Edible Oils",
-    cat: "Food & Beverage",
-    image: "https://images.unsplash.com/photo-1757802868665-60b771aa399b?auto=format&fit=crop&w=1000&q=80",
-  },
-  {
-    name: "Rice & Grains",
-    cat: "Food & Beverage",
-    image: "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Cleaning Essentials",
-    cat: "Household",
-    image: "https://images.unsplash.com/photo-1583947581924-860bda6a26df?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Site Safety & Consumables",
-    cat: "Mining Supply",
-    image: "https://images.unsplash.com/photo-1711012604128-8339024a3e12?auto=format&fit=crop&w=1200&q=80",
-  },
-];
-
-const SAMPLE_GALLERY = [
-  "https://images.unsplash.com/photo-1786207289475-e08d256f0258?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1523848309072-c199db53f137?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1657725099160-53c81f45e4df?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1769752803898-e7e9a843a120?auto=format&fit=crop&w=1000&q=80",
-];
-
-const SAMPLE_ARTICLES = [
-  {
-    cat: "Market Brief",
-    date: "18 June 2025",
-    title: "What reliable distribution looks like beyond the port gate",
-    image: "https://images.unsplash.com/photo-1769752803898-e7e9a843a120?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    cat: "Trade",
-    date: "04 June 2025",
-    title: "Preparing wholesale supply for seasonal demand",
-    image: "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    cat: "Mining",
-    date: "21 May 2025",
-    title: "Procurement discipline for remote operating sites",
-    image: "https://images.unsplash.com/photo-1523848309072-c199db53f137?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    cat: "Logistics",
-    date: "08 May 2025",
-    title: "Why documentation matters in regional trade",
-    image: "https://images.unsplash.com/photo-1657725099160-53c81f45e4df?auto=format&fit=crop&w=900&q=80",
-  },
-];
-
 export function StudioInnerPages({
   activePage,
   device,
@@ -372,6 +313,16 @@ export function StudioInnerPages({
                     <p className="text-sm text-[#5e5c6e] leading-relaxed">
                       <EditableSpan sec={secKey} field="copy" tag="P" />
                     </p>
+                    <ul className="space-y-2 pt-1">
+                      {[1, 2, 3].map((b) => (
+                        <li key={b} className="flex items-center gap-2.5 text-xs font-bold text-[#080300]">
+                          <span className="w-4 h-4 rounded-full bg-[#fe9201] text-[#080300] inline-flex items-center justify-center text-[10px] font-black shrink-0">
+                            ✓
+                          </span>
+                          <EditableSpan sec={secKey} field={`bullet_${b}`} tag="TXT" />
+                        </li>
+                      ))}
+                    </ul>
                     <button
                       type="button"
                       style={elemStyle(secKey, "button")}
@@ -421,8 +372,8 @@ export function StudioInnerPages({
         </>
       )}
 
-      {/* 4. PRODUCTS PAGE VISUAL SECTIONS */}
-      {activePage === "Products" && currentSections.catalogue && (
+      {/* 4. PRODUCTS PAGE VISUAL SECTIONS — ALL 8 PRODUCTS FULLY EDITABLE */}
+      {activePage === "Products" && (currentSections.catalogue || currentSections.items) && (
         <div
           onClick={() => selectElem("catalogue", "_section", "section", "SEC")}
           style={elemStyle("catalogue", "_section")}
@@ -431,47 +382,93 @@ export function StudioInnerPages({
           }`}
         >
           <div className="max-w-6xl mx-auto space-y-6">
-            <div className={`flex justify-between gap-4 ${isMobile ? "flex-col" : "items-end"}`}>
-              <div className="space-y-2">
-                <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
-                  <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
-                  <EditableSpan sec="catalogue" field="eyebrow" tag="SPAN" />
+            {currentSections.catalogue && (
+              <div className={`flex justify-between gap-4 ${isMobile ? "flex-col" : "items-end"}`}>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
+                    <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
+                    <EditableSpan sec="catalogue" field="eyebrow" tag="SPAN" />
+                  </div>
+                  <h2 className="text-3xl font-extrabold text-[#080300]">
+                    <EditableSpan sec="catalogue" field="title" tag="H2" />
+                  </h2>
                 </div>
-                <h2 className="text-3xl font-extrabold text-[#080300]">
-                  <EditableSpan sec="catalogue" field="title" tag="H2" />
-                </h2>
+                <button
+                  type="button"
+                  style={elemStyle("catalogue", "btn_download")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectElem("catalogue", "btn_download", "text", "BTN");
+                  }}
+                  className="px-5 py-2.5 border border-[#080300] text-[#080300] font-extrabold text-xs uppercase rounded"
+                >
+                  <EditableSpan sec="catalogue" field="btn_download" tag="BTN" />
+                </button>
               </div>
-              <button
-                type="button"
-                style={elemStyle("catalogue", "btn_download")}
+            )}
+
+            {currentSections.items && (
+              <div
                 onClick={(e) => {
                   e.stopPropagation();
-                  selectElem("catalogue", "btn_download", "text", "BTN");
+                  selectElem("items", "_section", "section", "SEC");
                 }}
-                className="px-5 py-2.5 border border-[#080300] text-[#080300] font-extrabold text-xs uppercase rounded"
+                style={elemStyle("items", "_section")}
+                className={`grid gap-5 p-2 rounded ${isMobile ? "grid-cols-1" : "md:grid-cols-4"} ${
+                  isSelectedElem("items", "_section") ? "ring-2 ring-[#fe9201]" : ""
+                }`}
               >
-                <EditableSpan sec="catalogue" field="btn_download" tag="BTN" />
-              </button>
-            </div>
-            <div className={`grid gap-5 ${isMobile ? "grid-cols-1" : "md:grid-cols-4"}`}>
-              {SAMPLE_PRODUCTS.map((p) => (
-                <div key={p.name} className="border border-[#e3e2e8] rounded overflow-hidden bg-white">
-                  <img src={p.image} alt={p.name} className="w-full h-40 object-cover" />
-                  <div className="p-4">
-                    <div className="text-[10px] font-bold uppercase text-[#fe9201]">{p.cat}</div>
-                    <div className="font-extrabold text-[#080300] text-sm mt-1">{p.name}</div>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <div key={n} className="border border-[#e3e2e8] rounded overflow-hidden bg-white shadow-sm">
+                    <div className="relative">
+                      <img
+                        src={currentSections.items[`prod_${n}_image`]}
+                        alt=""
+                        style={elemStyle("items", `prod_${n}_image`)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectElem("items", `prod_${n}_image`, "image", "IMG");
+                          setImagePopup({
+                            sectionKey: "items",
+                            fieldKey: `prod_${n}_image`,
+                            currentSrc: currentSections.items[`prod_${n}_image`],
+                          });
+                        }}
+                        className={`w-full h-40 object-cover border-2 cursor-pointer ${
+                          isSelectedElem("items", `prod_${n}_image`)
+                            ? "border-[#fe9201]"
+                            : "border-transparent hover:border-[#fe9201]"
+                        }`}
+                      />
+                    </div>
+                    <div className="p-4 space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase text-[#fe9201]">
+                        <EditableSpan sec="items" field={`prod_${n}_cat`} tag="TXT" />
+                      </div>
+                      <div className="font-extrabold text-[#080300] text-sm">
+                        <EditableSpan sec="items" field={`prod_${n}_name`} tag="H3" />
+                      </div>
+                      {currentSections.catalogue?.enquire_text && (
+                        <div className="text-[11px] font-bold uppercase text-[#080300]/70 pt-1">
+                          <EditableSpan sec="catalogue" field="enquire_text" tag="TXT" /> →
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-[#666] bg-[#f5f4f8] p-4 rounded border border-[#e3e2e8]">
-              <EditableSpan sec="catalogue" field="note" tag="P" />
-            </p>
+                ))}
+              </div>
+            )}
+
+            {currentSections.catalogue && (
+              <p className="text-xs text-[#666] bg-[#f5f4f8] p-4 rounded border border-[#e3e2e8]">
+                <EditableSpan sec="catalogue" field="note" tag="P" />
+              </p>
+            )}
           </div>
         </div>
       )}
 
-      {/* 5. GALLERY PAGE VISUAL SECTIONS */}
+      {/* 5. GALLERY PAGE VISUAL SECTIONS — ALL 8 PHOTOS EDITABLE */}
       {activePage === "Gallery" && currentSections.operations && (
         <div
           onClick={() => selectElem("operations", "_section", "section", "SEC")}
@@ -490,16 +487,39 @@ export function StudioInnerPages({
                 <EditableSpan sec="operations" field="title" tag="H2" />
               </h2>
             </div>
-            <div className={`grid gap-4 ${isMobile ? "grid-cols-1" : "md:grid-cols-3"}`}>
-              {SAMPLE_GALLERY.map((src, i) => (
-                <img key={i} src={src} alt="" className="w-full h-44 object-cover rounded border border-[#e3e2e8]" />
+            <div className={`grid gap-4 ${isMobile ? "grid-cols-1" : "md:grid-cols-4"}`}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <div key={n} className="relative group">
+                  <img
+                    src={currentSections.operations[`img_${n}`]}
+                    alt=""
+                    style={elemStyle("operations", `img_${n}`)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectElem("operations", `img_${n}`, "image", "IMG");
+                      setImagePopup({
+                        sectionKey: "operations",
+                        fieldKey: `img_${n}`,
+                        currentSrc: currentSections.operations[`img_${n}`],
+                      });
+                    }}
+                    className={`w-full h-44 object-cover rounded border-2 cursor-pointer ${
+                      isSelectedElem("operations", `img_${n}`)
+                        ? "border-[#fe9201]"
+                        : "border-[#e3e2e8] hover:border-[#fe9201]"
+                    }`}
+                  />
+                  <span className="absolute bottom-2 left-2 text-[9px] font-bold bg-black/70 text-white px-1.5 py-0.5 rounded pointer-events-none">
+                    img {n}
+                  </span>
+                </div>
               ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* 6. NEWS PAGE VISUAL SECTIONS */}
+      {/* 6. NEWS PAGE VISUAL SECTIONS — ALL 4 ARTICLES FULLY EDITABLE */}
       {activePage === "News" && currentSections.feed && (
         <div
           onClick={() => selectElem("feed", "_section", "section", "SEC")}
@@ -509,14 +529,36 @@ export function StudioInnerPages({
           }`}
         >
           <div className={`max-w-6xl mx-auto grid gap-6 ${isMobile ? "grid-cols-1" : "md:grid-cols-2"}`}>
-            {SAMPLE_ARTICLES.map((a) => (
-              <div key={a.title} className="border border-[#e3e2e8] rounded overflow-hidden bg-[#faf9f8]">
-                <img src={a.image} alt={a.title} className="w-full h-44 object-cover" />
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="border border-[#e3e2e8] rounded overflow-hidden bg-[#faf9f8]">
+                <img
+                  src={currentSections.feed[`art_${n}_image`]}
+                  alt=""
+                  style={elemStyle("feed", `art_${n}_image`)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectElem("feed", `art_${n}_image`, "image", "IMG");
+                    setImagePopup({
+                      sectionKey: "feed",
+                      fieldKey: `art_${n}_image`,
+                      currentSrc: currentSections.feed[`art_${n}_image`],
+                    });
+                  }}
+                  className={`w-full h-44 object-cover border-2 cursor-pointer ${
+                    isSelectedElem("feed", `art_${n}_image`)
+                      ? "border-[#fe9201]"
+                      : "border-transparent hover:border-[#fe9201]"
+                  }`}
+                />
                 <div className="p-5 space-y-2">
-                  <div className="text-[11px] font-bold uppercase text-[#fe9201]">
-                    {a.cat} · {a.date}
+                  <div className="text-[11px] font-bold uppercase text-[#fe9201] flex items-center gap-1.5">
+                    <EditableSpan sec="feed" field={`art_${n}_cat`} tag="TXT" />
+                    <span>·</span>
+                    <EditableSpan sec="feed" field={`art_${n}_date`} tag="TXT" />
                   </div>
-                  <h3 className="text-lg font-extrabold text-[#080300]">{a.title}</h3>
+                  <h3 className="text-lg font-extrabold text-[#080300]">
+                    <EditableSpan sec="feed" field={`art_${n}_title`} tag="H3" />
+                  </h3>
                   <div className="text-xs font-extrabold uppercase text-[#080300] pt-1">
                     <EditableSpan sec="feed" field="read_more" tag="SPAN" /> →
                   </div>
@@ -550,11 +592,16 @@ export function StudioInnerPages({
                 <div className="space-y-3 pt-2">
                   {[1, 2, 3].map((r) => (
                     <div key={r} className="p-4 border border-[#e3e2e8] rounded bg-[#faf9f8] flex justify-between items-center">
-                      <div>
-                        <span className="text-[10px] font-bold text-[#fe9201] mr-2">0{r}</span>
-                        <span className="font-extrabold text-sm text-[#080300]">
-                          <EditableSpan sec="open_roles" field={`role_${r}`} tag="H3" />
-                        </span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold text-[#fe9201]">0{r}</span>
+                          <span className="font-extrabold text-sm text-[#080300]">
+                            <EditableSpan sec="open_roles" field={`role_${r}`} tag="H3" />
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#777]">
+                          <EditableSpan sec="open_roles" field={`role_${r}_meta`} tag="TXT" />
+                        </div>
                       </div>
                       <span>→</span>
                     </div>
@@ -620,14 +667,20 @@ export function StudioInnerPages({
                 </p>
                 <div className="space-y-3 pt-2 border-t border-[#e8e6e3]">
                   <div className="text-xs font-bold text-[#080300]">
-                    Phone: <EditableSpan sec="info" field="phone" tag="SPAN" />
+                    <EditableSpan sec="info" field="phone_label" tag="TXT" className="text-[#777]" />:{" "}
+                    <EditableSpan sec="info" field="phone" tag="SPAN" />
                   </div>
                   <div className="text-xs font-bold text-[#080300]">
-                    Email: <EditableSpan sec="info" field="email" tag="SPAN" />
+                    <EditableSpan sec="info" field="email_label" tag="TXT" className="text-[#777]" />:{" "}
+                    <EditableSpan sec="info" field="email" tag="SPAN" />
                   </div>
                   <div className="text-xs font-bold text-[#080300]">
-                    Head Office: <EditableSpan sec="info" field="address" tag="SPAN" />
+                    <EditableSpan sec="info" field="address_label" tag="TXT" className="text-[#777]" />:{" "}
+                    <EditableSpan sec="info" field="address" tag="SPAN" />
                   </div>
+                </div>
+                <div className="text-[11px] font-bold text-[#fe9201]">
+                  <EditableSpan sec="info" field="map_caption" tag="TXT" />
                 </div>
               </div>
             )}

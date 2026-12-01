@@ -667,9 +667,21 @@ function Home() {
     ["route", t.cred_network],
     ["globe", t.cred_multilingual],
   ];
+  const svcCards = content.Home?.services_cards || {};
+  const dynamicHomeServices = homeServices.map((s, idx) => {
+    const n = idx + 1;
+    return {
+      ...s,
+      idx: n,
+      n: svcCards[`svc_${n}_num`] || s.n,
+      title: svcCards[`svc_${n}_title`] || s.title,
+      copy: svcCards[`svc_${n}_copy`] || s.copy,
+      image: svcCards[`svc_${n}_image`] || s.image,
+    };
+  });
   const visibleServices = Array.from(
     { length: 3 },
-    (_, index) => homeServices[(serviceSlide + index) % homeServices.length],
+    (_, index) => dynamicHomeServices[(serviceSlide + index) % dynamicHomeServices.length],
   );
 
   useEffect(() => {
@@ -682,23 +694,37 @@ function Home() {
   }, []);
 
   const renderServicePanel = (
-    service: (typeof homeServices)[number],
+    service: (typeof dynamicHomeServices)[number],
     index: number,
     animated: boolean,
   ) => (
     <article
       className={`service-panel p${index} ${animated ? "carousel-card" : "reveal"}`}
-      key={`${animated ? serviceSlide : "mobile"}-${service.n}`}
+      key={`${animated ? serviceSlide : "mobile"}-${service.idx}`}
       style={animated ? { animationDelay: `${index * 80}ms` } : undefined}
     >
       <div className="service-image">
-        <img src={service.image} alt={service.title} />
+        <EditableImage
+          page="Home"
+          section="services_cards"
+          field={`svc_${service.idx}_image`}
+          alt={service.title}
+          fallbackSrc={service.image}
+        />
         <span>{service.n}</span>
       </div>
       <div className="service-body">
         <small>{service.n} / Service</small>
-        <h3>{service.title}</h3>
-        <p>{service.copy}</p>
+        <h3>
+          <EditableText page="Home" section="services_cards" field={`svc_${service.idx}_title`}>
+            {service.title}
+          </EditableText>
+        </h3>
+        <p>
+          <EditableText page="Home" section="services_cards" field={`svc_${service.idx}_copy`}>
+            {service.copy}
+          </EditableText>
+        </p>
         <button onClick={() => go("Services")} aria-label={`View ${service.title}`}>
           <Icon name="arrow" />
         </button>
@@ -893,7 +919,7 @@ function Home() {
               {visibleServices.map((service, index) => renderServicePanel(service, index, true))}
             </div>
             <div className="service-panels service-panels-mobile">
-              {homeServices.map((service, index) => renderServicePanel(service, index, false))}
+              {dynamicHomeServices.map((service, index) => renderServicePanel(service, index, false))}
             </div>
             <div className="service-carousel-controls">
               <div className="service-progress" aria-label="Service carousel progress">
@@ -1207,8 +1233,8 @@ function ProductPreview() {
           </button>
         </div>
         <div className="product-grid">
-          {products.slice(0, 4).map((p) => (
-            <ProductCard key={p.name} {...p} />
+          {products.slice(0, 4).map((p, idx) => (
+            <ProductCard key={idx} idx={idx + 1} {...p} />
           ))}
         </div>
         <div className="center-action">
@@ -1228,19 +1254,46 @@ function ProductPreview() {
   );
 }
 
-function ProductCard(p: (typeof products)[number]) {
+function ProductCard(p: (typeof products)[number] & { idx?: number }) {
   const { t } = useLang();
+  const { content } = useCms();
+  const prodIndex = p.idx ?? 1;
+  const items = content.Products?.items || {};
+  const liveName = items[`prod_${prodIndex}_name`] || p.name;
+  const liveCat = items[`prod_${prodIndex}_cat`] || p.cat;
+  const liveImage = items[`prod_${prodIndex}_image`] || p.image;
   return (
     <article className="product-card">
       <div className="product-image">
-        <img src={p.image} alt={p.name} />
-        <span>{p.cat}</span>
+        <EditableImage
+          page="Products"
+          section="items"
+          field={`prod_${prodIndex}_image`}
+          alt={liveName}
+          fallbackSrc={liveImage}
+        />
+        <span>
+          <EditableText page="Products" section="items" field={`prod_${prodIndex}_cat`}>
+            {liveCat}
+          </EditableText>
+        </span>
       </div>
       <div>
-        <small>{p.cat}</small>
-        <h3>{p.name}</h3>
+        <small>
+          <EditableText page="Products" section="items" field={`prod_${prodIndex}_cat`}>
+            {liveCat}
+          </EditableText>
+        </small>
+        <h3>
+          <EditableText page="Products" section="items" field={`prod_${prodIndex}_name`}>
+            {liveName}
+          </EditableText>
+        </h3>
         <button onClick={() => go("Contact")}>
-          {t.feat_enquire} <Icon name="arrow" size={17} />
+          <EditableText page="Products" section="catalogue" field="enquire_text">
+            {t.feat_enquire}
+          </EditableText>{" "}
+          <Icon name="arrow" size={17} />
         </button>
       </div>
     </article>
@@ -1386,10 +1439,10 @@ function NewsPreview() {
           </button>
         </div>
         <div className="news-layout">
-          <ArticleCard article={articles[0]} featured />
+          <ArticleCard article={articles[0]} idx={1} featured />
           <div>
-            {articles.slice(1, 3).map((x) => (
-              <ArticleCard key={x.title} article={x} />
+            {articles.slice(1, 3).map((x, i) => (
+              <ArticleCard key={x.title} article={x} idx={i + 2} />
             ))}
           </div>
         </div>
@@ -1400,22 +1453,46 @@ function NewsPreview() {
 
 function ArticleCard({
   article: a,
+  idx = 1,
   featured = false,
 }: {
   article: (typeof articles)[number];
+  idx?: number;
   featured?: boolean;
 }) {
   const { t } = useLang();
+  const { content } = useCms();
+  const feed = content.News?.feed || {};
+  const liveImage = feed[`art_${idx}_image`] || a.image;
   return (
     <article className={`article ${featured ? "article-featured" : ""}`}>
-      <img src={a.image} alt="" />
+      <EditableImage
+        page="News"
+        section="feed"
+        field={`art_${idx}_image`}
+        alt=""
+        fallbackSrc={liveImage}
+      />
       <div>
         <small>
-          {a.cat} <i /> {a.date}
+          <EditableText page="News" section="feed" field={`art_${idx}_cat`}>
+            {a.cat}
+          </EditableText>{" "}
+          <i />{" "}
+          <EditableText page="News" section="feed" field={`art_${idx}_date`}>
+            {a.date}
+          </EditableText>
         </small>
-        <h3>{a.title}</h3>
-        <button>
-          {t.news_read_more} <Icon name="arrow" size={17} />
+        <h3>
+          <EditableText page="News" section="feed" field={`art_${idx}_title`}>
+            {a.title}
+          </EditableText>
+        </h3>
+        <button onClick={() => go("News")}>
+          <EditableText page="News" section="feed" field="read_more">
+            {t.news_read_more}
+          </EditableText>{" "}
+          <Icon name="arrow" size={17} />
         </button>
       </div>
     </article>
@@ -1709,12 +1786,14 @@ function ServicesPage() {
                             "Site-specific procurement",
                             "Quality and compliance review",
                           ]
-                    ).map((x) => (
+                    ).map((x, bIdx) => (
                       <li key={x}>
                         <span className="check">
                           <Icon name="check" size={14} />
                         </span>
-                        {x}
+                        <EditableText page="Services" section={secKey} field={`bullet_${bIdx + 1}`}>
+                          {x}
+                        </EditableText>
                       </li>
                     ))}
                   </ul>
@@ -1763,7 +1842,17 @@ function ServicesPage() {
 function ProductsPage() {
   const { content } = useCms();
   const [filter, setFilter] = useState("All");
-  const cats = ["All", "Food & Beverage", "Household", "Mining Supply", "Trade Goods"];
+  const itemsMap = content.Products?.items || {};
+  const dynamicProducts = products.map((p, idx) => {
+    const n = idx + 1;
+    return {
+      idx: n,
+      name: itemsMap[`prod_${n}_name`] || p.name,
+      cat: itemsMap[`prod_${n}_cat`] || p.cat,
+      image: itemsMap[`prod_${n}_image`] || p.image,
+    };
+  });
+  const cats = ["All", ...Array.from(new Set(dynamicProducts.map((p) => p.cat)))];
   return (
     <>
       <InnerHero
@@ -1807,10 +1896,10 @@ function ProductsPage() {
             ))}
           </div>
           <div className="product-grid product-full">
-            {products
+            {dynamicProducts
               .filter((p) => filter === "All" || p.cat === filter)
               .map((p) => (
-                <ProductCard key={p.name} {...p} />
+                <ProductCard key={p.idx} {...p} />
               ))}
           </div>
           <p className="catalogue-note">
@@ -1828,7 +1917,8 @@ function ProductsPage() {
 
 function GalleryPage() {
   const { content } = useCms();
-  const images = [
+  const ops = content.Gallery?.operations || {};
+  const baseImages = [
     IMG.port,
     IMG.warehouse,
     IMG.mining,
@@ -1838,6 +1928,7 @@ function GalleryPage() {
     IMG.shelves,
     IMG.mining2,
   ];
+  const images = baseImages.map((fallback, i) => ops[`img_${i + 1}`] || fallback);
   const [active, setActive] = useState<number | null>(null);
   const step = (d: number) =>
     setActive((i) => (i === null ? i : (i + d + images.length) % images.length));
@@ -1873,8 +1964,14 @@ function GalleryPage() {
           />
           <div className="gallery-grid">
             {images.map((img, i) => (
-              <button key={img} className={`gallery-item g${i}`} onClick={() => setActive(i)}>
-                <img src={img} alt={`AuGust Aurea operations ${i + 1}`} />
+              <button key={i} className={`gallery-item g${i}`} onClick={() => setActive(i)}>
+                <EditableImage
+                  page="Gallery"
+                  section="operations"
+                  field={`img_${i + 1}`}
+                  alt={`AuGust Aurea operations ${i + 1}`}
+                  fallbackSrc={img}
+                />
                 <span>
                   <Icon name="expand" />
                 </span>
@@ -1931,8 +2028,20 @@ function GalleryPage() {
 }
 
 function NewsPage() {
+  const { content } = useCms();
   const [filter, setFilter] = useState("All");
-  const cats = ["All", "Market Brief", "Trade", "Mining", "Logistics"];
+  const feed = content.News?.feed || {};
+  const dynamicArticles = articles.map((a, idx) => {
+    const n = idx + 1;
+    return {
+      idx: n,
+      date: feed[`art_${n}_date`] || a.date,
+      cat: feed[`art_${n}_cat`] || a.cat,
+      title: feed[`art_${n}_title`] || a.title,
+      image: feed[`art_${n}_image`] || a.image,
+    };
+  });
+  const cats = ["All", ...Array.from(new Set(dynamicArticles.map((a) => a.cat)))];
   return (
     <>
       <InnerHero
@@ -1942,7 +2051,7 @@ function NewsPage() {
         copy="Practical perspectives on distribution, sourcing and regional trade across East Africa."
         image={IMG.port}
       />
-      <section className="section-pad">
+      <section className="section-pad" style={getElementStyle(content, "News", "feed", "_section")}>
         <div className="container">
           <div className="filters">
             {cats.map((c) => (
@@ -1952,10 +2061,10 @@ function NewsPage() {
             ))}
           </div>
           <div className="news-grid">
-            {articles
+            {dynamicArticles
               .filter((a) => filter === "All" || a.cat === filter)
               .map((a, i) => (
-                <ArticleCard key={a.title} article={a} featured={i === 0 && filter === "All"} />
+                <ArticleCard key={a.idx} article={a} idx={a.idx} featured={i === 0 && filter === "All"} />
               ))}
           </div>
         </div>
@@ -2003,7 +2112,11 @@ function Careers() {
                       {r}
                     </EditableText>
                   </h3>
-                  <p>Dar es Salaam · Full time</p>
+                  <p>
+                    <EditableText page="Careers" section="open_roles" field={`role_${i + 1}_meta`}>
+                      Dar es Salaam · Full time
+                    </EditableText>
+                  </p>
                 </div>
                 <Icon name="arrow" />
               </button>
@@ -2111,21 +2224,27 @@ function Contact() {
               <div>
                 <Icon name="phone" />
                 <span>
-                  <small>Phone & WhatsApp</small>
+                  <small>
+                    <EditableText page="Contact" section="info" field="phone_label">Phone & WhatsApp</EditableText>
+                  </small>
                   <EditableText page="Contact" section="info" field="phone">+255 700 000 000</EditableText>
                 </span>
               </div>
               <div>
                 <Icon name="mail" />
                 <span>
-                  <small>Email</small>
+                  <small>
+                    <EditableText page="Contact" section="info" field="email_label">Email</EditableText>
+                  </small>
                   <EditableText page="Contact" section="info" field="email">trade@augustaurea.co.tz</EditableText>
                 </span>
               </div>
               <div>
                 <Icon name="pin" />
                 <span>
-                  <small>Head Office</small>
+                  <small>
+                    <EditableText page="Contact" section="info" field="address_label">Head Office</EditableText>
+                  </small>
                   <EditableText page="Contact" section="info" field="address">Dar es Salaam, Tanzania</EditableText>
                 </span>
               </div>
@@ -2162,9 +2281,9 @@ function Contact() {
                 ))}
               </svg>
               <span>
-                Serving Tanzania
-                <br />
-                and East Africa
+                <EditableText page="Contact" section="info" field="map_caption">
+                  Serving Tanzania and East Africa
+                </EditableText>
               </span>
             </div>
           </div>

@@ -280,7 +280,11 @@ export function WebflowStudio({
                       {fieldKeys.map((fieldKey) => {
                         const isSelected =
                           selectedElement.sectionKey === secKey && selectedElement.fieldKey === fieldKey;
-                        const isImg = fieldKey.includes("image") || fieldKey.includes("bg_") || fieldKey.includes("truck_image");
+                        const isImg =
+                          fieldKey.includes("image") ||
+                          fieldKey.includes("bg_") ||
+                          fieldKey.includes("truck_image") ||
+                          fieldKey.startsWith("img_");
                         const hasCustomStyle = !!sec._styles?.[fieldKey];
                         const tagLabel = isImg
                           ? "IMG"
@@ -840,38 +844,82 @@ export function WebflowStudio({
                         </p>
                       </div>
 
-                      <div className={`grid gap-5 ${device === "mobile" ? "grid-cols-1" : "md:grid-cols-3"}`}>
-                        {[
-                          {
-                            n: "01",
-                            title: "FMCG Distribution",
-                            img: "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=900&q=80",
-                          },
-                          {
-                            n: "02",
-                            title: "General Trading",
-                            img: "https://images.unsplash.com/photo-1769752803898-e7e9a843a120?auto=format&fit=crop&w=900&q=80",
-                          },
-                          {
-                            n: "03",
-                            title: "Mining Supply",
-                            img: "https://images.unsplash.com/photo-1523848309072-c199db53f137?auto=format&fit=crop&w=900&q=80",
-                          },
-                        ].map((svc) => (
-                          <div key={svc.n} className="bg-white border border-[#e3e2e8] rounded overflow-hidden shadow-sm">
-                            <div className="relative h-44">
-                              <img src={svc.img} alt={svc.title} className="w-full h-full object-cover" />
-                              <span className="absolute top-3 left-3 bg-[#080300] text-white text-[10px] font-extrabold px-2 py-1 rounded">
-                                {svc.n}
-                              </span>
+                      {currentSections.services_cards && (
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("services_cards", "_section", "section", "SEC");
+                          }}
+                          style={elemStyle("services_cards", "_section")}
+                          className={`grid gap-5 ${device === "mobile" ? "grid-cols-1" : "md:grid-cols-3"} ${
+                            isSelectedElem("services_cards", "_section") ? "ring-2 ring-[#fe9201] rounded p-1" : ""
+                          }`}
+                        >
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <div key={n} className="bg-white border border-[#e3e2e8] rounded overflow-hidden shadow-sm">
+                              <div className="relative h-44">
+                                <img
+                                  src={currentSections.services_cards[`svc_${n}_image`]}
+                                  alt=""
+                                  style={elemStyle("services_cards", `svc_${n}_image`)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    selectElem("services_cards", `svc_${n}_image`, "image", "IMG");
+                                    setImagePopup({
+                                      sectionKey: "services_cards",
+                                      fieldKey: `svc_${n}_image`,
+                                      currentSrc: currentSections.services_cards[`svc_${n}_image`],
+                                    });
+                                  }}
+                                  className={`w-full h-full object-cover cursor-pointer border-2 ${
+                                    isSelectedElem("services_cards", `svc_${n}_image`)
+                                      ? "border-[#fe9201]"
+                                      : "border-transparent hover:border-[#fe9201]"
+                                  }`}
+                                />
+                                <span className="absolute top-3 left-3 bg-[#080300] text-white text-[10px] font-extrabold px-2 py-1 rounded">
+                                  {currentSections.services_cards[`svc_${n}_num`]}
+                                </span>
+                              </div>
+                              <div className="p-5 space-y-1.5">
+                                <div className="text-[10px] font-bold uppercase text-[#fe9201]">
+                                  {currentSections.services_cards[`svc_${n}_num`]} / Service
+                                </div>
+                                <div
+                                  contentEditable
+                                  suppressContentEditableWarning
+                                  style={elemStyle("services_cards", `svc_${n}_title`)}
+                                  onBlur={(e) => updateSectionField("Home", "services_cards", `svc_${n}_title`, e.currentTarget.innerText)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    selectElem("services_cards", `svc_${n}_title`, "text", "H3");
+                                  }}
+                                  className={`text-lg font-extrabold text-[#080300] outline-none rounded px-1 ${
+                                    isSelectedElem("services_cards", `svc_${n}_title`) ? "ring-2 ring-[#fe9201]" : ""
+                                  }`}
+                                >
+                                  {currentSections.services_cards[`svc_${n}_title`]}
+                                </div>
+                                <p
+                                  contentEditable
+                                  suppressContentEditableWarning
+                                  style={elemStyle("services_cards", `svc_${n}_copy`)}
+                                  onBlur={(e) => updateSectionField("Home", "services_cards", `svc_${n}_copy`, e.currentTarget.innerText)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    selectElem("services_cards", `svc_${n}_copy`, "text", "P");
+                                  }}
+                                  className={`text-xs text-[#626071] leading-relaxed outline-none rounded px-1 ${
+                                    isSelectedElem("services_cards", `svc_${n}_copy`) ? "ring-2 ring-[#fe9201]" : ""
+                                  }`}
+                                >
+                                  {currentSections.services_cards[`svc_${n}_copy`]}
+                                </p>
+                              </div>
                             </div>
-                            <div className="p-5">
-                              <div className="text-[10px] font-bold uppercase text-[#fe9201]">{svc.n} / Service</div>
-                              <div className="text-lg font-extrabold text-[#080300] mt-1">{svc.title}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1446,20 +1494,43 @@ export function WebflowStudio({
                       </div>
 
                       <div className={`grid gap-5 ${device === "mobile" ? "grid-cols-1" : "md:grid-cols-4"}`}>
-                        {[
-                          { name: "Edible Oils", cat: "Food & Beverage", img: "https://images.unsplash.com/photo-1757802868665-60b771aa399b?auto=format&fit=crop&w=800&q=80" },
-                          { name: "Rice & Grains", cat: "Food & Beverage", img: "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80" },
-                          { name: "Cleaning Essentials", cat: "Household", img: "https://images.unsplash.com/photo-1583947581924-860bda6a26df?auto=format&fit=crop&w=800&q=80" },
-                          { name: "Safety Gear & PPE", cat: "Mining Supply", img: "https://images.unsplash.com/photo-1711012604128-8339024a3e12?auto=format&fit=crop&w=800&q=80" },
-                        ].map((prod) => (
-                          <div key={prod.name} className="border border-[#e3e2e8] rounded overflow-hidden bg-white">
-                            <img src={prod.img} alt={prod.name} className="w-full h-36 object-cover" />
-                            <div className="p-4">
-                              <div className="text-[10px] font-bold uppercase text-[#fe9201]">{prod.cat}</div>
-                              <div className="font-extrabold text-[#080300] text-sm mt-1">{prod.name}</div>
+                        {[1, 2, 3, 4].map((n) => {
+                          const prodItems = content.Products?.items || defaultSections.Products.items;
+                          return (
+                            <div
+                              key={n}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActivePage("Products");
+                                setSelectedElement({
+                                  sectionKey: "items",
+                                  fieldKey: `prod_${n}_name`,
+                                  type: "text",
+                                  tag: "H3",
+                                });
+                              }}
+                              title="Click to edit this product in the Products page editor"
+                              className="border border-[#e3e2e8] hover:border-[#fe9201] rounded overflow-hidden bg-white cursor-pointer group transition"
+                            >
+                              <img
+                                src={prodItems[`prod_${n}_image`]}
+                                alt={prodItems[`prod_${n}_name`]}
+                                className="w-full h-36 object-cover"
+                              />
+                              <div className="p-4">
+                                <div className="text-[10px] font-bold uppercase text-[#fe9201]">
+                                  {prodItems[`prod_${n}_cat`]}
+                                </div>
+                                <div className="font-extrabold text-[#080300] text-sm mt-1">
+                                  {prodItems[`prod_${n}_name`]}
+                                </div>
+                                <div className="text-[9px] text-[#888] group-hover:text-[#fe9201] mt-1 font-bold uppercase">
+                                  Edit in Products →
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
 
                       <div className="text-center">
@@ -1688,19 +1759,43 @@ export function WebflowStudio({
                       </div>
 
                       <div className={`grid gap-6 ${device === "mobile" ? "grid-cols-1" : "md:grid-cols-3"}`}>
-                        {[
-                          { cat: "Market Brief", title: "What reliable distribution looks like beyond the port gate", img: "https://images.unsplash.com/photo-1769752803898-e7e9a843a120?auto=format&fit=crop&w=800&q=80" },
-                          { cat: "Trade", title: "Preparing wholesale supply for seasonal demand", img: "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=800&q=80" },
-                          { cat: "Mining", title: "Procurement discipline for remote operating sites", img: "https://images.unsplash.com/photo-1523848309072-c199db53f137?auto=format&fit=crop&w=800&q=80" },
-                        ].map((art) => (
-                          <div key={art.title} className="border border-[#e3e2e8] rounded overflow-hidden bg-[#faf9f8]">
-                            <img src={art.img} alt={art.title} className="w-full h-36 object-cover" />
-                            <div className="p-4 space-y-1.5">
-                              <div className="text-[10px] font-bold uppercase text-[#fe9201]">{art.cat}</div>
-                              <div className="text-sm font-extrabold text-[#080300] leading-snug">{art.title}</div>
+                        {[1, 2, 3].map((n) => {
+                          const newsFeed = content.News?.feed || defaultSections.News.feed;
+                          return (
+                            <div
+                              key={n}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActivePage("News");
+                                setSelectedElement({
+                                  sectionKey: "feed",
+                                  fieldKey: `art_${n}_title`,
+                                  type: "text",
+                                  tag: "H3",
+                                });
+                              }}
+                              title="Click to edit this article in the News page editor"
+                              className="border border-[#e3e2e8] hover:border-[#fe9201] rounded overflow-hidden bg-[#faf9f8] cursor-pointer group transition"
+                            >
+                              <img
+                                src={newsFeed[`art_${n}_image`]}
+                                alt={newsFeed[`art_${n}_title`]}
+                                className="w-full h-36 object-cover"
+                              />
+                              <div className="p-4 space-y-1.5">
+                                <div className="text-[10px] font-bold uppercase text-[#fe9201]">
+                                  {newsFeed[`art_${n}_cat`]} · {newsFeed[`art_${n}_date`]}
+                                </div>
+                                <div className="text-sm font-extrabold text-[#080300] leading-snug">
+                                  {newsFeed[`art_${n}_title`]}
+                                </div>
+                                <div className="text-[9px] text-[#888] group-hover:text-[#fe9201] font-bold uppercase">
+                                  Edit in News →
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
