@@ -936,34 +936,48 @@ function Home() {
         </div>
       </section>
 
-      <section className="operate section-pad">
+      <section className="operate section-pad" style={getElementStyle(content, "Home", "operate", "_section")}>
         <div className="container">
           <SectionTitle
             number="03"
-            eyebrow={t.operate_eyebrow}
+            eyebrow={
+              <EditableText page="Home" section="operate" field="eyebrow">
+                {t.operate_eyebrow}
+              </EditableText>
+            }
             title={
               <>
-                {t.operate_title_1}
+                <EditableText page="Home" section="operate" field="title_1">
+                  {t.operate_title_1}
+                </EditableText>
                 <br />
-                {t.operate_title_2}
+                <EditableText page="Home" section="operate" field="title_2">
+                  {t.operate_title_2}
+                </EditableText>
               </>
             }
             light
           />
           <div className="operate-grid">
             <div className="location-list">
-              <p>{t.operate_copy}</p>
+              <p>
+                <EditableText page="Home" section="operate" field="copy">
+                  {t.operate_copy}
+                </EditableText>
+              </p>
               {[
                 t.loc_1,
                 t.loc_2,
                 t.loc_3,
                 t.loc_4,
-              ].map((x) => (
+              ].map((x, idx) => (
                 <div key={x}>
                   <span className="check">
                     <Icon name="check" size={14} />
                   </span>
-                  {x}
+                  <EditableText page="Home" section="operate" field={`loc_${idx + 1}`}>
+                    {x}
+                  </EditableText>
                 </div>
               ))}
             </div>
@@ -1002,23 +1016,39 @@ function Home() {
             <div className="africa-slot">
               <span>{t.reserved_map}</span>
               <h3>
-                {t.east_africa_net}
+                <EditableText page="Home" section="operate" field="reserved_title">
+                  {t.east_africa_net}
+                </EditableText>
               </h3>
               <p style={{ whiteSpace: "pre-line" }}>
-                {t.countries_list}
+                <EditableText page="Home" section="operate" field="reserved_countries">
+                  {t.countries_list}
+                </EditableText>
               </p>
-              <small>{t.wider_map_note}</small>
+              <small>
+                <EditableText page="Home" section="operate" field="reserved_sub">
+                  {t.wider_map_note}
+                </EditableText>
+              </small>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="process section-pad">
+      <section className="process section-pad" style={getElementStyle(content, "Home", "process", "_section")}>
         <div className="container">
           <SectionTitle
             number="04"
-            eyebrow={t.process_eyebrow}
-            title={t.process_title}
+            eyebrow={
+              <EditableText page="Home" section="process" field="eyebrow">
+                {t.process_eyebrow}
+              </EditableText>
+            }
+            title={
+              <EditableText page="Home" section="process" field="title">
+                {t.process_title}
+              </EditableText>
+            }
           />
           <div className="process-line">
             {[
@@ -1030,8 +1060,16 @@ function Home() {
             ].map((step, i) => (
               <div className="process-step reveal" key={step.title}>
                 <span>0{i + 1}</span>
-                <h3>{step.title}</h3>
-                <p>{step.desc}</p>
+                <h3>
+                  <EditableText page="Home" section="process" field={`step_${i + 1}`}>
+                    {step.title}
+                  </EditableText>
+                </h3>
+                <p>
+                  <EditableText page="Home" section="process" field={`step_${i + 1}_desc`}>
+                    {step.desc}
+                  </EditableText>
+                </p>
               </div>
             ))}
           </div>
@@ -1141,13 +1179,31 @@ function Home() {
 
 function ProductPreview() {
   const { t } = useLang();
+  const { content } = useCms();
   return (
-    <section className="featured section-pad">
+    <section
+      className="featured section-pad"
+      style={getElementStyle(content, "Home", "featured_products", "_section")}
+    >
       <div className="container">
         <div className="heading-row">
-          <SectionTitle eyebrow={t.feat_eyebrow} title={t.feat_title} />
+          <SectionTitle
+            eyebrow={
+              <EditableText page="Home" section="featured_products" field="eyebrow">
+                {t.feat_eyebrow}
+              </EditableText>
+            }
+            title={
+              <EditableText page="Home" section="featured_products" field="title">
+                {t.feat_title}
+              </EditableText>
+            }
+          />
           <button className="text-link" onClick={() => go("Products")}>
-            {t.feat_view_all} <Icon name="arrow" size={18} />
+            <EditableText page="Home" section="featured_products" field="view_all">
+              {t.feat_view_all}
+            </EditableText>{" "}
+            <Icon name="arrow" size={18} />
           </button>
         </div>
         <div className="product-grid">
@@ -1158,9 +1214,13 @@ function ProductPreview() {
         <div className="center-action">
           <Button
             outline
+            style={getElementStyle(content, "Home", "featured_products", "btn_download")}
             onClick={() => alert("The AuGust Aurea product brochure will be available shortly.")}
           >
-            {t.feat_download} <Icon name="download" size={17} />
+            <EditableText page="Home" section="featured_products" field="btn_download" disableCmsStyle>
+              {t.feat_download}
+            </EditableText>{" "}
+            <Icon name="download" size={17} />
           </Button>
         </div>
       </div>
@@ -1189,6 +1249,7 @@ function ProductCard(p: (typeof products)[number]) {
 
 function Leadership() {
   const { t } = useLang();
+  const { content } = useCms();
   const team = [
     {
       name: "Abdul M. Salim",
@@ -1210,22 +1271,55 @@ function Leadership() {
     },
   ];
   return (
-    <section className="leadership section-pad">
+    <section
+      className="leadership section-pad"
+      style={getElementStyle(content, "Home", "leadership", "_section")}
+    >
       <div className="container">
         <SectionTitle
-          eyebrow={t.lead_eyebrow}
-          title={t.lead_title}
-          copy={t.lead_copy}
+          eyebrow={
+            <EditableText page="Home" section="leadership" field="eyebrow">
+              {t.lead_eyebrow}
+            </EditableText>
+          }
+          title={
+            <EditableText page="Home" section="leadership" field="title">
+              {t.lead_title}
+            </EditableText>
+          }
+          copy={
+            <EditableText page="Home" section="leadership" field="copy">
+              {t.lead_copy}
+            </EditableText>
+          }
         />
         <div className="team-grid">
           {team.map((x, i) => (
             <article key={x.name} className={i === 1 ? "offset" : ""}>
-              <img src={x.image} alt={x.name} />
+              <EditableImage
+                page="Home"
+                section="leadership"
+                field={`leader_${i + 1}_image`}
+                alt={x.name}
+                fallbackSrc={x.image}
+              />
               <div>
                 <span>0{i + 1}</span>
-                <h3>{x.name}</h3>
-                <b>{x.role}</b>
-                <p>{x.bio}</p>
+                <h3>
+                  <EditableText page="Home" section="leadership" field={`leader_${i + 1}_name`}>
+                    {x.name}
+                  </EditableText>
+                </h3>
+                <b>
+                  <EditableText page="Home" section="leadership" field={`leader_${i + 1}_role`}>
+                    {x.role}
+                  </EditableText>
+                </b>
+                <p>
+                  <EditableText page="Home" section="leadership" field={`leader_${i + 1}_bio`}>
+                    {x.bio}
+                  </EditableText>
+                </p>
               </div>
             </article>
           ))}
@@ -1264,13 +1358,31 @@ const articles = [
 
 function NewsPreview() {
   const { t } = useLang();
+  const { content } = useCms();
   return (
-    <section className="news-preview section-pad">
+    <section
+      className="news-preview section-pad"
+      style={getElementStyle(content, "Home", "news_preview", "_section")}
+    >
       <div className="container">
         <div className="heading-row">
-          <SectionTitle eyebrow={t.news_eyebrow} title={t.news_title} />
+          <SectionTitle
+            eyebrow={
+              <EditableText page="Home" section="news_preview" field="eyebrow">
+                {t.news_eyebrow}
+              </EditableText>
+            }
+            title={
+              <EditableText page="Home" section="news_preview" field="title">
+                {t.news_title}
+              </EditableText>
+            }
+          />
           <button className="text-link" onClick={() => go("News")}>
-            {t.news_view_all} <Icon name="arrow" size={18} />
+            <EditableText page="Home" section="news_preview" field="view_all">
+              {t.news_view_all}
+            </EditableText>{" "}
+            <Icon name="arrow" size={18} />
           </button>
         </div>
         <div className="news-layout">
@@ -1353,6 +1465,7 @@ function Cta() {
 }
 
 function About() {
+  const { content } = useCms();
   return (
     <>
       <InnerHero
@@ -1362,54 +1475,90 @@ function About() {
         copy="A Tanzanian trading company with a practical understanding of how goods, markets and relationships move."
         image={IMG.warehouse2}
       />
-      <section className="section-pad story">
+      <section className="section-pad story" style={getElementStyle(content, "About", "story", "_section")}>
         <div className="container split">
           <div>
             <SectionTitle
               number="01"
-              eyebrow="Our Story"
-              title="A better standard for everyday trade."
+              eyebrow={
+                <EditableText page="About" section="story" field="eyebrow">
+                  Our Story
+                </EditableText>
+              }
+              title={
+                <EditableText page="About" section="story" field="title">
+                  A better standard for everyday trade.
+                </EditableText>
+              }
             />
           </div>
           <div>
             <p className="lead">
-              AuGust Aurea Limited was founded to give businesses a more responsive, transparent way
-              to source and move essential goods.
+              <EditableText page="About" section="story" field="lead">
+                AuGust Aurea Limited was founded to give businesses a more responsive, transparent way
+                to source and move essential goods.
+              </EditableText>
             </p>
             <p>
-              From our base in Dar es Salaam, we work with manufacturers, corporate buyers and
-              traders who value clear communication as much as competitive sourcing. Every
-              assignment is handled with commercial care, from product verification and paperwork
-              through delivery and follow-up.
+              <EditableText page="About" section="story" field="body">
+                From our base in Dar es Salaam, we work with manufacturers, corporate buyers and
+                traders who value clear communication as much as competitive sourcing. Every
+                assignment is handled with commercial care, from product verification and paperwork
+                through delivery and follow-up.
+              </EditableText>
             </p>
           </div>
         </div>
       </section>
-      <section className="mission section-pad">
+      <section className="mission section-pad" style={getElementStyle(content, "About", "mission", "_section")}>
         <div className="container mission-grid">
           <div>
-            <span>01</span>
-            <Eyebrow>Our Mission</Eyebrow>
-            <h2>Connect credible supply with real market demand.</h2>
+            <span>
+              <EditableText page="About" section="mission" field="item_1_num">01</EditableText>
+            </span>
+            <Eyebrow>
+              <EditableText page="About" section="mission" field="item_1_eyebrow">Our Mission</EditableText>
+            </Eyebrow>
+            <h2>
+              <EditableText page="About" section="mission" field="item_1_title">
+                Connect credible supply with real market demand.
+              </EditableText>
+            </h2>
             <p>
-              To make regional trade more dependable through disciplined sourcing, reliable
-              distribution and service that respects the client's time.
+              <EditableText page="About" section="mission" field="item_1_desc">
+                To make regional trade more dependable through disciplined sourcing, reliable
+                distribution and service that respects the client's time.
+              </EditableText>
             </p>
           </div>
           <div>
-            <span>02</span>
-            <Eyebrow>Our Vision</Eyebrow>
-            <h2>Become a trusted East African trade partner.</h2>
+            <span>
+              <EditableText page="About" section="mission" field="item_2_num">02</EditableText>
+            </span>
+            <Eyebrow>
+              <EditableText page="About" section="mission" field="item_2_eyebrow">Our Vision</EditableText>
+            </Eyebrow>
+            <h2>
+              <EditableText page="About" section="mission" field="item_2_title">
+                Become a trusted East African trade partner.
+              </EditableText>
+            </h2>
             <p>
-              Known for doing the fundamentals exceptionally well and for building markets that
-              create lasting commercial value.
+              <EditableText page="About" section="mission" field="item_2_desc">
+                Known for doing the fundamentals exceptionally well and for building markets that
+                create lasting commercial value.
+              </EditableText>
             </p>
           </div>
         </div>
       </section>
-      <section className="values section-pad">
+      <section className="values section-pad" style={getElementStyle(content, "About", "values", "_section")}>
         <div className="container">
-          <SectionTitle number="03" eyebrow="Our Values" title="How we show up." />
+          <SectionTitle
+            number="03"
+            eyebrow={<EditableText page="About" section="values" field="eyebrow">Our Values</EditableText>}
+            title={<EditableText page="About" section="values" field="title">How we show up.</EditableText>}
+          />
           <div className="value-grid">
             {[
               ["Trust", "We communicate clearly and honour what we agree."],
@@ -1418,24 +1567,47 @@ function About() {
             ].map((x, i) => (
               <article key={x[0]}>
                 <span>0{i + 1}</span>
-                <h3>{x[0]}</h3>
-                <p>{x[1]}</p>
+                <h3>
+                  <EditableText page="About" section="values" field={`val_${i + 1}_title`}>
+                    {x[0]}
+                  </EditableText>
+                </h3>
+                <p>
+                  <EditableText page="About" section="values" field={`val_${i + 1}_desc`}>
+                    {x[1]}
+                  </EditableText>
+                </p>
               </article>
             ))}
           </div>
         </div>
       </section>
-      <section className="about-map section-pad">
+      <section className="about-map section-pad" style={getElementStyle(content, "About", "about_map", "_section")}>
         <div className="container">
           <div className="flex flex-col items-start">
-            <Eyebrow>Tanzania at our core</Eyebrow>
-            <h2>Local knowledge, connected nationally.</h2>
+            <Eyebrow>
+              <EditableText page="About" section="about_map" field="eyebrow">Tanzania at our core</EditableText>
+            </Eyebrow>
+            <h2>
+              <EditableText page="About" section="about_map" field="title">
+                Local knowledge, connected nationally.
+              </EditableText>
+            </h2>
             <p>
-              Our operating network links the country's principal trade centres and gives clients a
-              single, accountable point of coordination.
+              <EditableText page="About" section="about_map" field="copy">
+                Our operating network links the country's principal trade centres and gives clients a
+                single, accountable point of coordination.
+              </EditableText>
             </p>
-            <button type="button" onClick={() => go("Contact")} className="btn about-cta">
-              Work With Us
+            <button
+              type="button"
+              style={getElementStyle(content, "About", "about_map", "button")}
+              onClick={() => go("Contact")}
+              className="btn about-cta"
+            >
+              <EditableText page="About" section="about_map" field="button" disableCmsStyle>
+                Work With Us
+              </EditableText>
               <Icon name="arrow" size={17} />
             </button>
           </div>
@@ -1478,6 +1650,8 @@ function About() {
 }
 
 function ServicesPage() {
+  const { content } = useCms();
+  const svcSections = ["fmcg", "trading", "mining"];
   return (
     <>
       <InnerHero
@@ -1488,56 +1662,80 @@ function ServicesPage() {
         image={IMG.port2}
       />
       <section className="service-detail-wrap">
-        {services.map((s, i) => (
-          <section className={`service-detail ${i % 2 ? "reverse" : ""}`} key={s.title}>
-            <div className="container">
-              <div className="detail-image">
-                <img src={s.image} alt={s.title} />
-                <span>{s.n}</span>
-              </div>
-              <div className="detail-copy">
-                <Eyebrow>{s.n} / Service</Eyebrow>
-                <h2>{s.title}</h2>
-                <p>
-                  {s.copy} Our team coordinates requirements, confirms specifications and keeps each
-                  stakeholder informed throughout the process.
-                </p>
-                <ul>
-                  {(i === 0
-                    ? [
-                        "Wholesale and institutional supply",
-                        "Route and delivery coordination",
-                        "Manufacturer-to-market support",
-                      ]
-                    : i === 1
+        {services.map((s, i) => {
+          const secKey = svcSections[i];
+          return (
+            <section
+              className={`service-detail ${i % 2 ? "reverse" : ""}`}
+              style={getElementStyle(content, "Services", secKey, "_section")}
+              key={s.title}
+            >
+              <div className="container">
+                <div className="detail-image">
+                  <EditableImage page="Services" section={secKey} field="image" alt={s.title} fallbackSrc={s.image} />
+                  <span>{s.n}</span>
+                </div>
+                <div className="detail-copy">
+                  <Eyebrow>
+                    <EditableText page="Services" section={secKey} field="eyebrow">
+                      {s.n} / Service
+                    </EditableText>
+                  </Eyebrow>
+                  <h2>
+                    <EditableText page="Services" section={secKey} field="title">
+                      {s.title}
+                    </EditableText>
+                  </h2>
+                  <p>
+                    <EditableText page="Services" section={secKey} field="copy">
+                      {s.copy}
+                    </EditableText>
+                  </p>
+                  <ul>
+                    {(i === 0
                       ? [
-                          "Domestic and cross-border sourcing",
-                          "Supplier and documentation checks",
-                          "Responsive order coordination",
+                          "Wholesale and institutional supply",
+                          "Route and delivery coordination",
+                          "Manufacturer-to-market support",
                         ]
-                      : [
-                          "Industrial consumables and PPE",
-                          "Site-specific procurement",
-                          "Quality and compliance review",
-                        ]
-                  ).map((x) => (
-                    <li key={x}>
-                      <span className="check">
-                        <Icon name="check" size={14} />
-                      </span>
-                      {x}
-                    </li>
-                  ))}
-                </ul>
-                <Button onClick={() => go("Contact")}>Discuss Your Needs</Button>
+                      : i === 1
+                        ? [
+                            "Domestic and cross-border sourcing",
+                            "Supplier and documentation checks",
+                            "Responsive order coordination",
+                          ]
+                        : [
+                            "Industrial consumables and PPE",
+                            "Site-specific procurement",
+                            "Quality and compliance review",
+                          ]
+                    ).map((x) => (
+                      <li key={x}>
+                        <span className="check">
+                          <Icon name="check" size={14} />
+                        </span>
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button style={getElementStyle(content, "Services", secKey, "button")} onClick={() => go("Contact")}>
+                    <EditableText page="Services" section={secKey} field="button" disableCmsStyle>
+                      Discuss Your Needs
+                    </EditableText>
+                  </Button>
+                </div>
               </div>
-            </div>
-          </section>
-        ))}
+            </section>
+          );
+        })}
       </section>
-      <section className="service-standard section-pad">
+      <section className="service-standard section-pad" style={getElementStyle(content, "Services", "standard", "_section")}>
         <div className="container">
-          <SectionTitle number="04" eyebrow="Our Standard" title="No ambiguity in the handover." />
+          <SectionTitle
+            number="04"
+            eyebrow={<EditableText page="Services" section="standard" field="eyebrow">Our Standard</EditableText>}
+            title={<EditableText page="Services" section="standard" field="title">No ambiguity in the handover.</EditableText>}
+          />
           <div className="standard-grid">
             {[
               "Clear scope",
@@ -1547,7 +1745,11 @@ function ServicesPage() {
             ].map((x, i) => (
               <div key={x}>
                 <b>0{i + 1}</b>
-                <h3>{x}</h3>
+                <h3>
+                  <EditableText page="Services" section="standard" field={`item_${i + 1}`}>
+                    {x}
+                  </EditableText>
+                </h3>
               </div>
             ))}
           </div>
@@ -1559,6 +1761,7 @@ function ServicesPage() {
 }
 
 function ProductsPage() {
+  const { content } = useCms();
   const [filter, setFilter] = useState("All");
   const cats = ["All", "Food & Beverage", "Household", "Mining Supply", "Trade Goods"];
   return (
@@ -1570,18 +1773,30 @@ function ProductsPage() {
         copy="A focused catalogue for corporate buyers, traders and distribution partners. Contact us for specifications and availability."
         image={IMG.shelves}
       />
-      <section className="section-pad product-page">
+      <section className="section-pad product-page" style={getElementStyle(content, "Products", "catalogue", "_section")}>
         <div className="container">
           <div className="product-toolbar">
             <div>
-              <Eyebrow>Product Catalogue</Eyebrow>
-              <h2>Browse by category.</h2>
+              <Eyebrow>
+                <EditableText page="Products" section="catalogue" field="eyebrow">
+                  Product Catalogue
+                </EditableText>
+              </Eyebrow>
+              <h2>
+                <EditableText page="Products" section="catalogue" field="title">
+                  Browse by category.
+                </EditableText>
+              </h2>
             </div>
             <Button
               outline
+              style={getElementStyle(content, "Products", "catalogue", "btn_download")}
               onClick={() => alert("The AuGust Aurea product brochure will be available shortly.")}
             >
-              Download Brochure <Icon name="download" size={17} />
+              <EditableText page="Products" section="catalogue" field="btn_download" disableCmsStyle>
+                Download Brochure
+              </EditableText>{" "}
+              <Icon name="download" size={17} />
             </Button>
           </div>
           <div className="filters">
@@ -1599,8 +1814,10 @@ function ProductsPage() {
               ))}
           </div>
           <p className="catalogue-note">
-            Looking for a product not shown here? Our sourcing desk can review your specification
-            and confirm the most suitable supply route.
+            <EditableText page="Products" section="catalogue" field="note">
+              Looking for a product not shown here? Our sourcing desk can review your specification
+              and confirm the most suitable supply route.
+            </EditableText>
           </p>
         </div>
       </section>
@@ -1610,6 +1827,7 @@ function ProductsPage() {
 }
 
 function GalleryPage() {
+  const { content } = useCms();
   const images = [
     IMG.port,
     IMG.warehouse,
@@ -1647,9 +1865,12 @@ function GalleryPage() {
         copy="A view of the environments, infrastructure and people that keep supply moving."
         image={IMG.truck}
       />
-      <section className="section-pad">
+      <section className="section-pad" style={getElementStyle(content, "Gallery", "operations", "_section")}>
         <div className="container">
-          <SectionTitle eyebrow="Field Notes" title="Across our operations." />
+          <SectionTitle
+            eyebrow={<EditableText page="Gallery" section="operations" field="eyebrow">Field Notes</EditableText>}
+            title={<EditableText page="Gallery" section="operations" field="title">Across our operations.</EditableText>}
+          />
           <div className="gallery-grid">
             {images.map((img, i) => (
               <button key={img} className={`gallery-item g${i}`} onClick={() => setActive(i)}>
@@ -1745,6 +1966,7 @@ function NewsPage() {
 }
 
 function Careers() {
+  const { content } = useCms();
   const roles = [
     "Commercial Account Executive",
     "Procurement & Sourcing Officer",
@@ -1759,20 +1981,28 @@ function Careers() {
         copy="Join a determined team building a dependable trade business from Tanzania to the region."
         image={IMG.warehouse2}
       />
-      <section className="section-pad careers">
+      <section className="section-pad careers" style={getElementStyle(content, "Careers", "open_roles", "_section")}>
         <div className="container careers-grid">
           <div>
             <SectionTitle
               number="01"
-              eyebrow="Open Roles"
-              title="Build with us."
-              copy="We look for commercial judgement, practical initiative and respect for the details."
+              eyebrow={<EditableText page="Careers" section="open_roles" field="eyebrow">Open Roles</EditableText>}
+              title={<EditableText page="Careers" section="open_roles" field="title">Build with us.</EditableText>}
+              copy={
+                <EditableText page="Careers" section="open_roles" field="copy">
+                  We look for commercial judgement, practical initiative and respect for the details.
+                </EditableText>
+              }
             />
             {roles.map((r, i) => (
               <button className="role" key={r}>
                 <span>0{i + 1}</span>
                 <div>
-                  <h3>{r}</h3>
+                  <h3>
+                    <EditableText page="Careers" section="open_roles" field={`role_${i + 1}`}>
+                      {r}
+                    </EditableText>
+                  </h3>
                   <p>Dar es Salaam · Full time</p>
                 </div>
                 <Icon name="arrow" />
@@ -1787,15 +2017,20 @@ function Careers() {
 }
 
 function ApplicationForm() {
+  const { content } = useCms();
   const [sent, setSent] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSent(true);
   };
   return (
-    <form className="form-card" onSubmit={submit}>
-      <Eyebrow>Apply Now</Eyebrow>
-      <h2>Introduce yourself.</h2>
+    <form className="form-card" style={getElementStyle(content, "Careers", "apply", "_section")} onSubmit={submit}>
+      <Eyebrow>
+        <EditableText page="Careers" section="apply" field="eyebrow">Apply Now</EditableText>
+      </Eyebrow>
+      <h2>
+        <EditableText page="Careers" section="apply" field="title">Introduce yourself.</EditableText>
+      </h2>
       {sent ? (
         <div className="success">
           <span className="check">
@@ -1830,7 +2065,11 @@ function ApplicationForm() {
             Short introduction
             <textarea required rows={5} placeholder="Tell us about your experience" />
           </label>
-          <Button type="submit">Submit Application</Button>
+          <Button style={getElementStyle(content, "Careers", "apply", "btn_submit")} type="submit">
+            <EditableText page="Careers" section="apply" field="btn_submit" disableCmsStyle>
+              Submit Application
+            </EditableText>
+          </Button>
         </>
       )}
     </form>
@@ -1839,6 +2078,7 @@ function ApplicationForm() {
 
 function Contact() {
   const { t } = useLang();
+  const { content } = useCms();
   const [sent, setSent] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -1855,29 +2095,38 @@ function Contact() {
       />
       <section className="contact-page section-pad">
         <div className="container contact-grid">
-          <div className="contact-info">
-            <SectionTitle number="01" eyebrow="Contact" title="Start a direct conversation." />
+          <div className="contact-info" style={getElementStyle(content, "Contact", "info", "_section")}>
+            <SectionTitle
+              number="01"
+              eyebrow={<EditableText page="Contact" section="info" field="eyebrow">Contact</EditableText>}
+              title={<EditableText page="Contact" section="info" field="title">Start a direct conversation.</EditableText>}
+            />
             <p>
-              For product availability, bulk sourcing, distribution partnerships or mining supply,
-              send us a clear requirement. We aim to acknowledge enquiries within one business day.
+              <EditableText page="Contact" section="info" field="copy">
+                For product availability, bulk sourcing, distribution partnerships or mining supply,
+                send us a clear requirement. We aim to acknowledge enquiries within one business day.
+              </EditableText>
             </p>
             <div className="contact-lines">
               <div>
                 <Icon name="phone" />
                 <span>
-                  <small>Phone & WhatsApp</small>+255 700 000 000
+                  <small>Phone & WhatsApp</small>
+                  <EditableText page="Contact" section="info" field="phone">+255 700 000 000</EditableText>
                 </span>
               </div>
               <div>
                 <Icon name="mail" />
                 <span>
-                  <small>Email</small>trade@augustaurea.co.tz
+                  <small>Email</small>
+                  <EditableText page="Contact" section="info" field="email">trade@augustaurea.co.tz</EditableText>
                 </span>
               </div>
               <div>
                 <Icon name="pin" />
                 <span>
-                  <small>Head Office</small>Dar es Salaam, Tanzania
+                  <small>Head Office</small>
+                  <EditableText page="Contact" section="info" field="address">Dar es Salaam, Tanzania</EditableText>
                 </span>
               </div>
             </div>
@@ -1919,9 +2168,13 @@ function Contact() {
               </span>
             </div>
           </div>
-          <form className="form-card enquiry" onSubmit={submit}>
-            <Eyebrow>Enquiry Form</Eyebrow>
-            <h2>Wholesale requirements.</h2>
+          <form className="form-card enquiry" style={getElementStyle(content, "Contact", "form", "_section")} onSubmit={submit}>
+            <Eyebrow>
+              <EditableText page="Contact" section="form" field="eyebrow">Enquiry Form</EditableText>
+            </Eyebrow>
+            <h2>
+              <EditableText page="Contact" section="form" field="title">Wholesale requirements.</EditableText>
+            </h2>
             {sent ? (
               <div className="success">
                 <span className="check">
@@ -1973,7 +2226,11 @@ function Contact() {
                   />
                 </label>
                 <div className="wide">
-                  <Button type="submit">Send Enquiry</Button>
+                  <Button style={getElementStyle(content, "Contact", "form", "btn_submit")} type="submit">
+                    <EditableText page="Contact" section="form" field="btn_submit" disableCmsStyle>
+                      Send Enquiry
+                    </EditableText>
+                  </Button>
                 </div>
               </div>
             )}

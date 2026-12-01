@@ -59,6 +59,28 @@ export function useCms() {
   return ctx;
 }
 
+function mergeSectionsWithDefaults(
+  defaults: Record<string, Record<string, any>>,
+  incoming?: Record<string, Record<string, any>> | null,
+): Record<string, Record<string, any>> {
+  const result: Record<string, Record<string, any>> = {};
+  const allPages = new Set([...Object.keys(defaults), ...Object.keys(incoming || {})]);
+
+  for (const page of allPages) {
+    const defPage = defaults[page] || {};
+    const incPage = incoming?.[page] || {};
+    result[page] = {};
+    const allSections = new Set([...Object.keys(defPage), ...Object.keys(incPage)]);
+    for (const sec of allSections) {
+      result[page][sec] = {
+        ...(defPage[sec] || {}),
+        ...(incPage[sec] || {}),
+      };
+    }
+  }
+  return result;
+}
+
 export function CmsProvider({ children }: { children: React.ReactNode }) {
   const [isAdminMode, setIsAdminMode] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
@@ -72,7 +94,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem("august_cms_content_draft");
       if (saved) {
         try {
-          return JSON.parse(saved);
+          return mergeSectionsWithDefaults(defaultSections, JSON.parse(saved));
         } catch {}
       }
     }
@@ -93,13 +115,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
       .then((res) => res.json())
       .then((data) => {
         if (data.map && Object.keys(data.map).length > 0) {
-          setContent((prev) => {
-            const merged = { ...defaultSections, ...prev };
-            for (const page in data.map) {
-              merged[page] = { ...merged[page], ...data.map[page] };
-            }
-            return merged;
-          });
+          setContent((prev) => mergeSectionsWithDefaults(prev, data.map));
         }
       })
       .catch((err) => console.log("[CMS] Offline or server starting:", err.message));
