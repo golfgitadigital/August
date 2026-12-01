@@ -287,19 +287,19 @@ header.admin-header h3,
   color: #a59ebf !important;
 }
 
-/* Studio Canvas Content Isolation: ensure canvas headings and text keep their authentic colors */
+/* Studio Canvas Content Isolation: ensure canvas headings and text keep their authentic colors unless overridden by inline styles */
 .studio-canvas-content {
   color-scheme: light dark;
 }
 .studio-canvas-content .text-\[\#080300\],
 .studio-canvas-content h2.text-\[\#080300\],
 .studio-canvas-content h1.text-\[\#080300\] {
-  color: #080300 !important;
+  color: #080300;
 }
 .studio-canvas-content .text-white,
 .studio-canvas-content h1.text-white,
 .studio-canvas-content h2.text-white {
-  color: #ffffff !important;
+  color: #ffffff;
 }
 
 .nav-arrow,
@@ -422,11 +422,11 @@ header nav a.nav-link.active:after {
 }
 .hero h1 {
   color: white;
-  font-size: clamp(48px, 6.5vw, 85px);
+  font-size: clamp(48px, 7vw, 86px);
   line-height: 1.08;
-  font-weight: 800;
-  max-width: 950px;
-  letter-spacing: -4.5px;
+  font-weight: 400;
+  max-width: 900px;
+  letter-spacing: -0.045em;
 }
 .hero h1 span {
   color: inherit;
@@ -1184,6 +1184,9 @@ footer .island {
 }
 .inner-hero h1 {
   font-size: clamp(48px, 7vw, 86px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
   max-width: 900px;
 }
 .inner-hero p {
@@ -2005,9 +2008,6 @@ footer {
     height: 750px;
     min-height: 0;
   }
-  .hero h1 {
-    font-size: 58px;
-  }
   .hero-content {
     top: 45%;
   }
@@ -2268,8 +2268,8 @@ footer {
 }
 @media (max-width: 520px) {
   .hero h1 {
-    font-size: clamp(30px, 8.5vw, 44px);
-    letter-spacing: -1.5px;
+    font-size: 42px;
+    letter-spacing: -0.045em;
   }
   .hero-buttons {
     display: block;

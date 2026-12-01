@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { defaultSections } from "./defaultContent";
+import type { ElementStyleConfig } from "./styleUtils";
 
 export const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -26,6 +27,12 @@ interface CmsContextType {
   setIsAdminMode: (active: boolean) => void;
   content: Record<string, Record<string, any>>;
   updateSectionField: (pageKey: string, sectionKey: string, fieldKey: string, value: any) => void;
+  updateElementStyle: (
+    pageKey: string,
+    sectionKey: string,
+    fieldKey: string,
+    patch: Partial<ElementStyleConfig> | null,
+  ) => void;
   saveSection: (pageKey: string, sectionKey: string) => Promise<boolean>;
   saveAllSections: () => Promise<boolean>;
   seoList: Record<string, PageSeoData>;
@@ -132,6 +139,55 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
             ...(prev[pageKey]?.[sectionKey] || {}),
             [fieldKey]: value,
           },
+        },
+      };
+      localStorage.setItem("august_cms_content_draft", JSON.stringify(updated));
+      setHasUnsavedChanges(true);
+      return updated;
+    });
+  };
+
+  const updateElementStyle = (
+    pageKey: string,
+    sectionKey: string,
+    fieldKey: string,
+    patch: Partial<ElementStyleConfig> | null,
+  ) => {
+    setContent((prev) => {
+      const currentSection = prev[pageKey]?.[sectionKey] || {};
+      const currentStylesMap = { ...(currentSection._styles || {}) };
+
+      if (patch === null) {
+        delete currentStylesMap[fieldKey];
+      } else {
+        const mergedFieldStyle: Record<string, any> = {
+          ...(currentStylesMap[fieldKey] || {}),
+          ...patch,
+        };
+        for (const k of Object.keys(mergedFieldStyle)) {
+          if (mergedFieldStyle[k] === "" || mergedFieldStyle[k] === undefined || mergedFieldStyle[k] === null) {
+            delete mergedFieldStyle[k];
+          }
+        }
+        if (Object.keys(mergedFieldStyle).length === 0) {
+          delete currentStylesMap[fieldKey];
+        } else {
+          currentStylesMap[fieldKey] = mergedFieldStyle;
+        }
+      }
+
+      const nextSection = { ...currentSection };
+      if (Object.keys(currentStylesMap).length === 0) {
+        delete nextSection._styles;
+      } else {
+        nextSection._styles = currentStylesMap;
+      }
+
+      const updated = {
+        ...prev,
+        [pageKey]: {
+          ...(prev[pageKey] || {}),
+          [sectionKey]: nextSection,
         },
       };
       localStorage.setItem("august_cms_content_draft", JSON.stringify(updated));
@@ -274,6 +330,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
         },
         content,
         updateSectionField,
+        updateElementStyle,
         saveSection,
         saveAllSections,
         seoList,

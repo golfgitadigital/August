@@ -1,10 +1,11 @@
 import { createContext, FormEvent, useContext, useEffect, useState } from "react";
 import { Lang, translations } from "./i18n";
-import { CmsProvider } from "./cms/CmsContext";
+import { CmsProvider, useCms } from "./cms/CmsContext";
 import { WebflowStudio } from "./cms/WebflowStudio";
 import { AdminDashboard } from "./cms/AdminDashboard";
 import { AdminLogin, ADMIN_AUTH_KEY } from "./cms/AdminLogin";
 import { EditableText, EditableImage } from "./cms/VisualEditor";
+import { getElementStyle } from "./cms/styleUtils";
 
 const LangContext = createContext<{
   lang: Lang;
@@ -344,14 +345,16 @@ function Button({
   outline = false,
   onClick,
   type = "button",
+  style,
 }: {
   children: React.ReactNode;
   outline?: boolean;
   onClick?: () => void;
   type?: "button" | "submit";
+  style?: React.CSSProperties;
 }) {
   return (
-    <button type={type} onClick={onClick} className={`btn ${outline ? "btn-outline" : ""}`}>
+    <button type={type} onClick={onClick} style={style} className={`btn ${outline ? "btn-outline" : ""}`}>
       {children}
       <Icon name="arrow" size={17} />
     </button>
@@ -385,7 +388,7 @@ function SectionTitle({
   number?: string;
   eyebrow: React.ReactNode;
   title: React.ReactNode;
-  copy?: string;
+  copy?: React.ReactNode;
   light?: boolean;
 }) {
   return (
@@ -542,24 +545,39 @@ function Header({ page }: { page: Page }) {
 }
 
 function InnerHero({
+  page,
   eyebrow,
   title,
   copy,
   image,
 }: {
+  page: Page;
   eyebrow: string;
   title: string;
   copy: string;
   image: string;
 }) {
+  const { content } = useCms();
   return (
-    <section className="inner-hero">
-      <img src={image} alt="" />
+    <section className="inner-hero" style={getElementStyle(content, page, "hero", "_section")}>
+      <EditableImage page={page} section="hero" field="image" alt="" fallbackSrc={image} />
       <div className="inner-hero-overlay" />
       <div className="container inner-hero-content">
-        <Eyebrow light>{eyebrow}</Eyebrow>
-        <h1>{title}</h1>
-        <p>{copy}</p>
+        <Eyebrow light>
+          <EditableText page={page} section="hero" field="eyebrow">
+            {eyebrow}
+          </EditableText>
+        </Eyebrow>
+        <h1>
+          <EditableText page={page} section="hero" field="title">
+            {title}
+          </EditableText>
+        </h1>
+        <p>
+          <EditableText page={page} section="hero" field="copy">
+            {copy}
+          </EditableText>
+        </p>
       </div>
       <TanzaniaMap dark watermark />
     </section>
@@ -641,6 +659,7 @@ const products = [
 
 function Home() {
   const { t } = useLang();
+  const { content } = useCms();
   const [serviceSlide, setServiceSlide] = useState(1);
   const credentials = [
     ["shield", t.cred_licensed],
@@ -689,7 +708,7 @@ function Home() {
 
   return (
     <>
-      <section className="hero">
+      <section className="hero" style={getElementStyle(content, "Home", "hero", "_section")}>
         <EditableImage
           page="Home"
           section="hero"
@@ -720,13 +739,20 @@ function Home() {
             </EditableText>
           </p>
           <div className="hero-buttons">
-            <Button onClick={() => go("Contact")}>
-              <EditableText page="Home" section="hero" field="btn_primary">
+            <Button
+              style={getElementStyle(content, "Home", "hero", "btn_primary")}
+              onClick={() => go("Contact")}
+            >
+              <EditableText page="Home" section="hero" field="btn_primary" disableCmsStyle>
                 {t.btn_enquire_now}
               </EditableText>
             </Button>
-            <Button outline onClick={() => go("Products")}>
-              <EditableText page="Home" section="hero" field="btn_secondary">
+            <Button
+              outline
+              style={getElementStyle(content, "Home", "hero", "btn_secondary")}
+              onClick={() => go("Products")}
+            >
+              <EditableText page="Home" section="hero" field="btn_secondary" disableCmsStyle>
                 {t.btn_view_products}
               </EditableText>
             </Button>
@@ -769,18 +795,22 @@ function Home() {
         </div>
       </section>
 
-      <section className="credentials">
+      <section className="credentials" style={getElementStyle(content, "Home", "credentials", "_section")}>
         <div className="container credentials-grid">
-          {credentials.map(([icon, text]) => (
+          {credentials.map(([icon, text], idx) => (
             <div key={text}>
               <Icon name={icon} size={25} />
-              <span>{text}</span>
+              <span>
+                <EditableText page="Home" section="credentials" field={`item_${idx + 1}`}>
+                  {text}
+                </EditableText>
+              </span>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="who section-pad">
+      <section className="who section-pad" style={getElementStyle(content, "Home", "who", "_section")}>
         <div className="container who-grid">
           <div className="who-copy reveal">
             <SectionTitle
@@ -838,13 +868,25 @@ function Home() {
         </div>
       </section>
 
-      <section className="services section-pad">
+      <section className="services section-pad" style={getElementStyle(content, "Home", "services_intro", "_section")}>
         <div className="container">
           <SectionTitle
             number="02"
-            eyebrow={t.services_eyebrow}
-            title={t.services_title}
-            copy={t.services_copy}
+            eyebrow={
+              <EditableText page="Home" section="services_intro" field="eyebrow">
+                {t.services_eyebrow}
+              </EditableText>
+            }
+            title={
+              <EditableText page="Home" section="services_intro" field="title">
+                {t.services_title}
+              </EditableText>
+            }
+            copy={
+              <EditableText page="Home" section="services_intro" field="copy">
+                {t.services_copy}
+              </EditableText>
+            }
           />
           <div className="service-carousel">
             <div className="service-panels service-panels-desktop" aria-live="polite">
@@ -996,25 +1038,40 @@ function Home() {
         </div>
       </section>
 
-      <section className="commitments">
+      <section className="commitments" style={getElementStyle(content, "Home", "commitments", "_section")}>
         <div className="commit-main">
-          <img src={IMG.warehouse} alt="" />
+          <EditableImage page="Home" section="commitments" field="bg_image" alt="" fallbackSrc={IMG.warehouse} />
           <div className="commit-overlay" />
           <div className="commit-content-wrap">
             <div className="commit-copy">
               <SectionTitle
                 number="05"
-                eyebrow={t.commit_eyebrow}
+                eyebrow={
+                  <EditableText page="Home" section="commitments" field="eyebrow">
+                    {t.commit_eyebrow}
+                  </EditableText>
+                }
                 title={
                   <>
-                    {t.commit_title_1}
+                    <EditableText page="Home" section="commitments" field="title_1">
+                      {t.commit_title_1}
+                    </EditableText>
                     <br />
-                    {t.commit_title_2}
+                    <EditableText page="Home" section="commitments" field="title_2">
+                      {t.commit_title_2}
+                    </EditableText>
                   </>
                 }
                 light
               />
-              <Button onClick={() => go("Contact")}>{t.commit_btn}</Button>
+              <Button
+                style={getElementStyle(content, "Home", "commitments", "button")}
+                onClick={() => go("Contact")}
+              >
+                <EditableText page="Home" section="commitments" field="button" disableCmsStyle>
+                  {t.commit_btn}
+                </EditableText>
+              </Button>
             </div>
             <div className="commit-list">
               {[
@@ -1024,12 +1081,14 @@ function Home() {
                 t.commit_4,
                 t.commit_5,
                 t.commit_6,
-              ].map((x) => (
+              ].map((x, idx) => (
                 <div key={x}>
                   <span className="check">
                     <Icon name="check" size={14} />
                   </span>
-                  {x}
+                  <EditableText page="Home" section="commitments" field={`commit_${idx + 1}`}>
+                    {x}
+                  </EditableText>
                 </div>
               ))}
             </div>
@@ -1038,15 +1097,37 @@ function Home() {
         <div className="commit-side">
           <div className="feature-words">
             <div>
-              <b>{t.badge_corridor_title}</b>
-              <span>{t.badge_corridor_sub}</span>
+              <b>
+                <EditableText page="Home" section="commitments" field="badge_corridor">
+                  {t.badge_corridor_title}
+                </EditableText>
+              </b>
+              <span>
+                <EditableText page="Home" section="commitments" field="badge_corridor_sub">
+                  {t.badge_corridor_sub}
+                </EditableText>
+              </span>
             </div>
             <div>
-              <b>{t.badge_base_title}</b>
-              <span>{t.badge_base_sub}</span>
+              <b>
+                <EditableText page="Home" section="commitments" field="badge_base">
+                  {t.badge_base_title}
+                </EditableText>
+              </b>
+              <span>
+                <EditableText page="Home" section="commitments" field="badge_base_sub">
+                  {t.badge_base_sub}
+                </EditableText>
+              </span>
             </div>
           </div>
-          <img src={IMG.truck} alt="Regional freight truck on the road" />
+          <EditableImage
+            page="Home"
+            section="commitments"
+            field="truck_image"
+            alt="Regional freight truck on the road"
+            fallbackSrc={IMG.truck}
+          />
         </div>
       </section>
 
@@ -1231,17 +1312,39 @@ function ArticleCard({
 
 function Cta() {
   const { t } = useLang();
+  const { content } = useCms();
   return (
-    <section className="cta">
+    <section className="cta" style={getElementStyle(content, "Home", "cta", "_section")}>
       <div className="container">
         <div>
-          <Eyebrow light>{t.cta_eyebrow}</Eyebrow>
-          <h2>{t.cta_title}</h2>
+          <Eyebrow light>
+            <EditableText page="Home" section="cta" field="eyebrow">
+              {t.cta_eyebrow}
+            </EditableText>
+          </Eyebrow>
+          <h2>
+            <EditableText page="Home" section="cta" field="title">
+              {t.cta_title}
+            </EditableText>
+          </h2>
         </div>
         <div className="cta-buttons">
-          <Button onClick={() => go("Contact")}>{t.btn_enquire_now}</Button>
-          <Button outline onClick={() => window.open("https://wa.me/255700000000", "_blank")}>
-            {t.cta_whatsapp}
+          <Button
+            style={getElementStyle(content, "Home", "cta", "btn_enquire")}
+            onClick={() => go("Contact")}
+          >
+            <EditableText page="Home" section="cta" field="btn_enquire" disableCmsStyle>
+              {t.btn_enquire_now}
+            </EditableText>
+          </Button>
+          <Button
+            outline
+            style={getElementStyle(content, "Home", "cta", "btn_whatsapp")}
+            onClick={() => window.open("https://wa.me/255700000000", "_blank")}
+          >
+            <EditableText page="Home" section="cta" field="btn_whatsapp" disableCmsStyle>
+              {t.cta_whatsapp}
+            </EditableText>
           </Button>
         </div>
       </div>
@@ -1253,6 +1356,7 @@ function About() {
   return (
     <>
       <InnerHero
+        page="About"
         eyebrow="About Us"
         title="Built on trust. Driven by delivery."
         copy="A Tanzanian trading company with a practical understanding of how goods, markets and relationships move."
@@ -1377,6 +1481,7 @@ function ServicesPage() {
   return (
     <>
       <InnerHero
+        page="Services"
         eyebrow="Our Services"
         title="Three capabilities. One standard."
         copy="Distribution, trading and mining supply managed with precision from first enquiry to final handover."
@@ -1459,6 +1564,7 @@ function ProductsPage() {
   return (
     <>
       <InnerHero
+        page="Products"
         eyebrow="Products"
         title="Wholesale supply, carefully sourced."
         copy="A focused catalogue for corporate buyers, traders and distribution partners. Contact us for specifications and availability."
@@ -1535,6 +1641,7 @@ function GalleryPage() {
   return (
     <>
       <InnerHero
+        page="Gallery"
         eyebrow="Gallery"
         title="Trade in motion."
         copy="A view of the environments, infrastructure and people that keep supply moving."
@@ -1608,6 +1715,7 @@ function NewsPage() {
   return (
     <>
       <InnerHero
+        page="News"
         eyebrow="News & Insights"
         title="Signals from the market."
         copy="Practical perspectives on distribution, sourcing and regional trade across East Africa."
@@ -1645,6 +1753,7 @@ function Careers() {
   return (
     <>
       <InnerHero
+        page="Careers"
         eyebrow="Careers"
         title="Do precise work that moves markets."
         copy="Join a determined team building a dependable trade business from Tanzania to the region."
@@ -1738,6 +1847,7 @@ function Contact() {
   return (
     <>
       <InnerHero
+        page="Contact"
         eyebrow={t.contact_hero_eyebrow}
         title={t.contact_hero_title}
         copy={t.contact_hero_copy}

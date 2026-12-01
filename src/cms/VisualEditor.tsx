@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React from "react";
 import { useCms } from "./CmsContext";
+import { getElementStyle } from "./styleUtils";
 
 export function EditableText({
   page,
@@ -8,6 +9,7 @@ export function EditableText({
   as: Component = "span",
   className = "",
   style,
+  disableCmsStyle = false,
   children,
 }: {
   page: string;
@@ -16,19 +18,28 @@ export function EditableText({
   as?: any;
   className?: string;
   style?: React.CSSProperties;
+  disableCmsStyle?: boolean;
   children?: React.ReactNode;
 }) {
   const { isAdminMode, content, updateSectionField } = useCms();
   const value = content[page]?.[section]?.[field] ?? children;
+  const cmsStyle = disableCmsStyle
+    ? undefined
+    : getElementStyle(content, page, section, field, { inlineTextAlignSupport: true });
+  const mergedStyle = cmsStyle || style ? { ...cmsStyle, ...style } : undefined;
 
   if (!isAdminMode) {
-    return <Component className={className} style={style}>{value}</Component>;
+    return (
+      <Component className={className} style={mergedStyle}>
+        {value}
+      </Component>
+    );
   }
 
   return (
     <Component
       className={`${className} relative group outline-none rounded transition-all duration-200 hover:ring-2 hover:ring-[#fe9201]/70 hover:bg-[#fe9201]/10 px-1`}
-      style={style}
+      style={mergedStyle}
       contentEditable
       suppressContentEditableWarning
       onBlur={(e: React.FocusEvent<HTMLElement>) => {
@@ -47,6 +58,7 @@ export function EditableImage({
   field,
   alt = "",
   className = "",
+  style,
   fallbackSrc,
 }: {
   page: string;
@@ -54,18 +66,26 @@ export function EditableImage({
   field: string;
   alt?: string;
   className?: string;
+  style?: React.CSSProperties;
   fallbackSrc: string;
 }) {
   const { isAdminMode, content, updateSectionField, openAssetPicker } = useCms();
   const currentSrc = content[page]?.[section]?.[field] || fallbackSrc;
+  const cmsStyle = getElementStyle(content, page, section, field);
+  const mergedStyle = cmsStyle || style ? { ...cmsStyle, ...style } : undefined;
 
   if (!isAdminMode) {
-    return <img src={currentSrc} alt={alt} className={className} />;
+    return <img src={currentSrc} alt={alt} className={className} style={mergedStyle} />;
   }
 
   return (
     <div className="relative group overflow-hidden inline-block w-full h-full">
-      <img src={currentSrc} alt={alt} className={`${className} transition-all duration-200 group-hover:brightness-75`} />
+      <img
+        src={currentSrc}
+        alt={alt}
+        className={`${className} transition-all duration-200 group-hover:brightness-75`}
+        style={mergedStyle}
+      />
       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-2 transition-opacity z-10">
         <button
           type="button"

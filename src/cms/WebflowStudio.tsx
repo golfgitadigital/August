@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useCms } from "./CmsContext";
 import { defaultSections } from "./defaultContent";
+import { StyleInspectorPanel } from "./StyleInspectorPanel";
+import { getElementStyle, getElementStyleConfig } from "./styleUtils";
 
 type DeviceMode = "desktop" | "tablet" | "mobile";
 
@@ -16,6 +18,7 @@ export function WebflowStudio({
   const {
     content,
     updateSectionField,
+    updateElementStyle,
     saveAllSections,
     hasUnsavedChanges,
     seoList,
@@ -33,7 +36,7 @@ export function WebflowStudio({
   const [selectedElement, setSelectedElement] = useState<{
     sectionKey: string;
     fieldKey: string;
-    type: "text" | "image";
+    type: "text" | "image" | "section";
     tag: string;
   }>({
     sectionKey: "hero",
@@ -79,9 +82,20 @@ export function WebflowStudio({
     device === "desktop" ? "100%" : device === "tablet" ? "768px" : "390px";
 
   // Helper for selecting elements
-  const selectElem = (sectionKey: string, fieldKey: string, type: "text" | "image", tag: string) => {
+  const selectElem = (
+    sectionKey: string,
+    fieldKey: string,
+    type: "text" | "image" | "section",
+    tag: string,
+  ) => {
     setSelectedElement({ sectionKey, fieldKey, type, tag });
   };
+
+  const isSelectedElem = (sectionKey: string, fieldKey: string) =>
+    selectedElement.sectionKey === sectionKey && selectedElement.fieldKey === fieldKey;
+
+  const elemStyle = (sectionKey: string, fieldKey: string, inlineTextAlignSupport = false) =>
+    getElementStyle(content, activePage, sectionKey, fieldKey, { inlineTextAlignSupport });
 
   return (
     <div className="admin-portal fixed inset-0 bg-[#121212] text-[#d1d1d1] flex flex-col font-sans select-none overflow-hidden z-[999999]">
@@ -106,7 +120,7 @@ export function WebflowStudio({
                 const firstSec = Object.keys(content[e.target.value] || defaultSections[e.target.value] || {})[0] || "hero";
                 setSelectedElement({
                   sectionKey: firstSec,
-                  fieldKey: "title_1",
+                  fieldKey: e.target.value === "Home" ? "title_1" : "title",
                   type: "text",
                   tag: "H1",
                 });
@@ -238,21 +252,23 @@ export function WebflowStudio({
               {Object.keys(currentSections).map((secKey) => {
                 const sec = currentSections[secKey];
                 const isSecActive = selectedElement.sectionKey === secKey;
+                const fieldKeys = Object.keys(sec).filter((k) => !k.startsWith("_"));
 
                 return (
                   <div key={secKey} className="space-y-0.5">
                     <div
-                      onClick={() => {
-                        const firstField = Object.keys(sec)[0] || "";
-                        selectElem(secKey, firstField, firstField.includes("image") ? "image" : "text", "DIV");
-                      }}
+                      onClick={() => selectElem(secKey, "_section", "section", "SEC")}
                       className={`flex items-center justify-between px-2.5 py-1.5 rounded cursor-pointer transition ${
-                        isSecActive ? "bg-[#2a2a2a] text-white font-bold" : "hover:bg-[#222] text-[#888]"
+                        isSecActive && selectedElement.fieldKey === "_section"
+                          ? "bg-[#fe9201] text-[#080300] font-black"
+                          : isSecActive
+                            ? "bg-[#2a2a2a] text-white font-bold"
+                            : "hover:bg-[#222] text-[#888]"
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-[#fe9201]">📁</span>
-                        <span className="capitalize">{secKey}</span>
+                        <span className={selectedElement.fieldKey === "_section" && isSecActive ? "text-[#080300]" : "text-[#fe9201]"}>📁</span>
+                        <span className="capitalize">{secKey.replace(/_/g, " ")}</span>
                       </div>
                       <span className="text-[9px] bg-black/40 text-[#888] px-1.5 rounded uppercase font-mono">
                         Sec
@@ -260,16 +276,26 @@ export function WebflowStudio({
                     </div>
 
                     <div className="pl-4 space-y-0.5">
-                      {Object.keys(sec).map((fieldKey) => {
+                      {fieldKeys.map((fieldKey) => {
                         const isSelected =
                           selectedElement.sectionKey === secKey && selectedElement.fieldKey === fieldKey;
                         const isImg = fieldKey.includes("image") || fieldKey.includes("bg_") || fieldKey.includes("truck_image");
+                        const hasCustomStyle = !!sec._styles?.[fieldKey];
+                        const tagLabel = isImg
+                          ? "IMG"
+                          : fieldKey.includes("btn") || fieldKey === "button"
+                            ? "BTN"
+                            : fieldKey.includes("title")
+                              ? secKey === "hero"
+                                ? "H1"
+                                : "H2"
+                              : "TXT";
 
                         return (
                           <div
                             key={fieldKey}
                             onClick={() => {
-                              selectElem(secKey, fieldKey, isImg ? "image" : "text", isImg ? "IMG" : "TEXT");
+                              selectElem(secKey, fieldKey, isImg ? "image" : "text", tagLabel);
                               if (isImg) {
                                 setImagePopup({
                                   sectionKey: secKey,
@@ -284,8 +310,18 @@ export function WebflowStudio({
                                 : "hover:bg-[#252525] text-[#888] hover:text-white"
                             }`}
                           >
-                            <span className="truncate">{fieldKey.replace(/_/g, " ")}</span>
-                            <span className="text-[9px] opacity-75">{isImg ? "IMG" : "TXT"}</span>
+                            <span className="truncate flex items-center gap-1.5">
+                              {hasCustomStyle && (
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    isSelected ? "bg-[#080300]" : "bg-[#fe9201]"
+                                  }`}
+                                  title="Custom styles applied"
+                                />
+                              )}
+                              <span className="truncate">{fieldKey.replace(/_/g, " ")}</span>
+                            </span>
+                            <span className="text-[9px] opacity-75">{tagLabel}</span>
                           </div>
                         );
                       })}
@@ -347,20 +383,26 @@ export function WebflowStudio({
                 {/* 1. Hero Section */}
                 {currentSections.hero && (
                   <div
-                    onClick={() => selectElem("hero", "title_1", "text", "H1")}
-                    className={`relative overflow-hidden bg-[#080300] text-white group cursor-pointer border-2 border-transparent hover:border-[#fe9201]/40 transition-all ${
-                      device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-24 px-12"
-                    }`}
+                    onClick={() => selectElem("hero", "_section", "section", "SEC")}
+                    style={elemStyle("hero", "_section")}
+                    className={`relative overflow-hidden bg-[#080300] text-white group cursor-pointer border-2 transition-all ${
+                      isSelectedElem("hero", "_section")
+                        ? "border-[#fe9201]"
+                        : "border-transparent hover:border-[#fe9201]/40"
+                    } ${device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-24 px-12"}`}
                   >
                     <img
                       src={currentSections.hero.bg_image || "https://images.unsplash.com/photo-1786207289475-e08d256f0258?auto=format&fit=crop&w=1800&q=85"}
                       alt=""
+                      style={elemStyle("hero", "bg_image")}
                       onClick={(e) => {
                         e.stopPropagation();
                         selectElem("hero", "bg_image", "image", "IMG");
                         setImagePopup({ sectionKey: "hero", fieldKey: "bg_image", currentSrc: currentSections.hero.bg_image });
                       }}
-                      className="absolute inset-0 w-full h-full object-cover opacity-25 hover:opacity-40 transition cursor-pointer"
+                      className={`absolute inset-0 w-full h-full object-cover opacity-25 hover:opacity-40 transition cursor-pointer ${
+                        isSelectedElem("hero", "bg_image") ? "ring-2 ring-[#fe9201]" : ""
+                      }`}
                     />
                     <div className={`relative z-10 space-y-4 ${device === "mobile" ? "max-w-full" : "max-w-3xl"}`}>
                       <div className="flex items-center gap-3.5 text-xs font-extrabold uppercase tracking-[1.38px] text-white">
@@ -368,33 +410,39 @@ export function WebflowStudio({
                         <span
                           contentEditable
                           suppressContentEditableWarning
+                          style={elemStyle("hero", "eyebrow", true)}
                           onBlur={(e) => updateSectionField("Home", "hero", "eyebrow", e.currentTarget.innerText)}
                           onClick={(e) => {
                             e.stopPropagation();
                             selectElem("hero", "eyebrow", "text", "SPAN");
                           }}
-                          className="outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1"
+                          className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
+                            isSelectedElem("hero", "eyebrow") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
                         >
                           {currentSections.hero.eyebrow}
                         </span>
                       </div>
 
-                      <h1 className={`font-extrabold leading-[1.12] text-white ${
+                      <h1 className={`font-normal leading-[1.08] tracking-[-0.045em] text-white ${
                         device === "mobile"
-                          ? "text-[30px] sm:text-[32px] tracking-[-1.2px]"
+                          ? "text-[42px]"
                           : device === "tablet"
-                            ? "text-4xl sm:text-5xl tracking-[-2.5px]"
-                            : "text-5xl md:text-6xl tracking-[-3.5px]"
+                            ? "text-[52px]"
+                            : "text-[64px]"
                       }`}>
                         <span
                           contentEditable
                           suppressContentEditableWarning
+                          style={elemStyle("hero", "title_1", true)}
                           onBlur={(e) => updateSectionField("Home", "hero", "title_1", e.currentTarget.innerText)}
                           onClick={(e) => {
                             e.stopPropagation();
                             selectElem("hero", "title_1", "text", "H1");
                           }}
-                          className="outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1"
+                          className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
+                            isSelectedElem("hero", "title_1") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
                         >
                           {currentSections.hero.title_1}
                         </span>
@@ -402,12 +450,15 @@ export function WebflowStudio({
                         <span
                           contentEditable
                           suppressContentEditableWarning
+                          style={elemStyle("hero", "title_2", true)}
                           onBlur={(e) => updateSectionField("Home", "hero", "title_2", e.currentTarget.innerText)}
                           onClick={(e) => {
                             e.stopPropagation();
                             selectElem("hero", "title_2", "text", "H1");
                           }}
-                          className="outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1"
+                          className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
+                            isSelectedElem("hero", "title_2") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
                         >
                           {currentSections.hero.title_2}
                         </span>
@@ -417,6 +468,7 @@ export function WebflowStudio({
                       <p
                         contentEditable
                         suppressContentEditableWarning
+                        style={elemStyle("hero", "copy")}
                         onBlur={(e) => updateSectionField("Home", "hero", "copy", e.currentTarget.innerText)}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -424,7 +476,7 @@ export function WebflowStudio({
                         }}
                         className={`text-[#cfcfcf] leading-relaxed outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
                           device === "mobile" ? "text-sm max-w-full" : "text-base max-w-xl"
-                        }`}
+                        } ${isSelectedElem("hero", "copy") ? "ring-2 ring-[#fe9201]" : ""}`}
                       >
                         {currentSections.hero.copy}
                       </p>
@@ -432,16 +484,44 @@ export function WebflowStudio({
                       <div className={`flex gap-3 pt-3 ${device === "mobile" ? "flex-col w-full" : "items-center"}`}>
                         <button
                           type="button"
-                          className="h-12 px-6 bg-[#fe9201] text-[#080300] font-extrabold text-[11px] tracking-[0.14em] uppercase rounded flex items-center justify-center gap-3 border border-[#fe9201] cursor-pointer"
+                          style={elemStyle("hero", "btn_primary")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("hero", "btn_primary", "text", "BTN");
+                          }}
+                          className={`h-12 px-6 bg-[#fe9201] text-[#080300] font-extrabold text-[11px] tracking-[0.14em] uppercase rounded flex items-center justify-center gap-3 border border-[#fe9201] cursor-pointer ${
+                            isSelectedElem("hero", "btn_primary") ? "ring-2 ring-white" : ""
+                          }`}
                         >
-                          <span>{currentSections.hero.btn_primary || "Enquire Now"}</span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            onBlur={(e) => updateSectionField("Home", "hero", "btn_primary", e.currentTarget.innerText)}
+                            className="outline-none"
+                          >
+                            {currentSections.hero.btn_primary || "Enquire Now"}
+                          </span>
                           <span className="text-base font-bold">→</span>
                         </button>
                         <button
                           type="button"
-                          className="h-12 px-6 bg-transparent text-white font-extrabold text-[11px] tracking-[0.14em] uppercase rounded flex items-center justify-center gap-3 border border-white cursor-pointer hover:bg-white hover:text-[#080300] transition-colors"
+                          style={elemStyle("hero", "btn_secondary")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("hero", "btn_secondary", "text", "BTN");
+                          }}
+                          className={`h-12 px-6 bg-transparent text-white font-extrabold text-[11px] tracking-[0.14em] uppercase rounded flex items-center justify-center gap-3 border border-white cursor-pointer hover:bg-white hover:text-[#080300] transition-colors ${
+                            isSelectedElem("hero", "btn_secondary") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
                         >
-                          <span>{currentSections.hero.btn_secondary || "View Products"}</span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            onBlur={(e) => updateSectionField("Home", "hero", "btn_secondary", e.currentTarget.innerText)}
+                            className="outline-none"
+                          >
+                            {currentSections.hero.btn_secondary || "View Products"}
+                          </span>
                           <span className="text-base font-bold">→</span>
                         </button>
                       </div>
@@ -487,38 +567,54 @@ export function WebflowStudio({
 
                 {/* 2. Credentials Bar */}
                 {currentSections.credentials && (
-                  <div className={`bg-white border-b border-[#e3e2e8] text-[#080300] transition-all ${
-                    device === "mobile"
-                      ? "py-4 px-4 grid grid-cols-2 gap-2"
-                      : "py-6 px-12 grid grid-cols-2 md:grid-cols-4"
-                  }`}>
-                    {Object.keys(currentSections.credentials).map((k, idx) => (
-                      <div
-                        key={k}
-                        onClick={() => selectElem("credentials", k, "text", "SPAN")}
-                        className={`flex items-center justify-center gap-3 py-2 cursor-pointer hover:text-[#fe9201] transition-colors ${
-                          idx < 3 ? "md:border-r md:border-[#ddd]" : ""
-                        } ${idx % 2 === 0 ? "border-r border-[#ddd] md:border-r" : ""}`}
-                      >
-                        <span className="text-[#fe9201] text-base font-bold">✦</span>
-                        <span
-                          contentEditable
-                          suppressContentEditableWarning
-                          onBlur={(e) => updateSectionField("Home", "credentials", k, e.currentTarget.innerText)}
-                          className="outline-none font-bold text-xs uppercase tracking-[0.52px] text-[#080300]"
+                  <div
+                    onClick={() => selectElem("credentials", "_section", "section", "SEC")}
+                    style={elemStyle("credentials", "_section")}
+                    className={`bg-white border-b border-[#e3e2e8] text-[#080300] transition-all cursor-pointer ${
+                      device === "mobile"
+                        ? "py-4 px-4 grid grid-cols-2 gap-2"
+                        : "py-6 px-12 grid grid-cols-2 md:grid-cols-4"
+                    } ${isSelectedElem("credentials", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
+                  >
+                    {Object.keys(currentSections.credentials)
+                      .filter((k) => !k.startsWith("_"))
+                      .map((k, idx) => (
+                        <div
+                          key={k}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("credentials", k, "text", "SPAN");
+                          }}
+                          className={`flex items-center justify-center gap-3 py-2 cursor-pointer hover:text-[#fe9201] transition-colors ${
+                            idx < 3 ? "md:border-r md:border-[#ddd]" : ""
+                          } ${idx % 2 === 0 ? "border-r border-[#ddd] md:border-r" : ""}`}
                         >
-                          {currentSections.credentials[k]}
-                        </span>
-                      </div>
-                    ))}
+                          <span className="text-[#fe9201] text-base font-bold">✦</span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("credentials", k, true)}
+                            onBlur={(e) => updateSectionField("Home", "credentials", k, e.currentTarget.innerText)}
+                            className={`outline-none font-bold text-xs uppercase tracking-[0.52px] text-[#080300] rounded px-1 ${
+                              isSelectedElem("credentials", k) ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.credentials[k]}
+                          </span>
+                        </div>
+                      ))}
                   </div>
                 )}
 
                 {/* 3. Who We Are Section */}
                 {currentSections.who && (
-                  <div className={`bg-[#f5f4f8] text-[#1a1a2e] transition-all ${
-                    device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
-                  }`}>
+                  <div
+                    onClick={() => selectElem("who", "_section", "section", "SEC")}
+                    style={elemStyle("who", "_section")}
+                    className={`bg-[#f5f4f8] text-[#1a1a2e] transition-all cursor-pointer ${
+                      device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
+                    } ${isSelectedElem("who", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
+                  >
                     <div className={`max-w-6xl mx-auto items-center ${
                       device === "mobile" ? "grid grid-cols-1 gap-8" : "grid md:grid-cols-[1fr_1.25fr] gap-12"
                     }`}>
@@ -535,7 +631,21 @@ export function WebflowStudio({
                           <div>
                             <div className="flex items-center gap-3.5 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300] mb-4">
                               <span className="w-9 h-0.5 bg-[#fe9201] inline-block shrink-0"></span>
-                              <span>{currentSections.who.eyebrow}</span>
+                              <span
+                                contentEditable
+                                suppressContentEditableWarning
+                                style={elemStyle("who", "eyebrow", true)}
+                                onBlur={(e) => updateSectionField("Home", "who", "eyebrow", e.currentTarget.innerText)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectElem("who", "eyebrow", "text", "SPAN");
+                                }}
+                                className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
+                                  isSelectedElem("who", "eyebrow") ? "ring-2 ring-[#fe9201]" : ""
+                                }`}
+                              >
+                                {currentSections.who.eyebrow}
+                              </span>
                             </div>
 
                             <h2 className={`font-extrabold text-[#080300] leading-[1.08] m-0 ${
@@ -546,9 +656,15 @@ export function WebflowStudio({
                               <span
                                 contentEditable
                                 suppressContentEditableWarning
+                                style={elemStyle("who", "title_1", true)}
                                 onBlur={(e) => updateSectionField("Home", "who", "title_1", e.currentTarget.innerText)}
-                                onClick={() => selectElem("who", "title_1", "text", "H2")}
-                                className="outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 text-[#080300]"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectElem("who", "title_1", "text", "H2");
+                                }}
+                                className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 text-[#080300] ${
+                                  isSelectedElem("who", "title_1") ? "ring-2 ring-[#fe9201]" : ""
+                                }`}
                               >
                                 {currentSections.who.title_1}
                               </span>
@@ -556,9 +672,15 @@ export function WebflowStudio({
                               <span
                                 contentEditable
                                 suppressContentEditableWarning
+                                style={elemStyle("who", "title_2", true)}
                                 onBlur={(e) => updateSectionField("Home", "who", "title_2", e.currentTarget.innerText)}
-                                onClick={() => selectElem("who", "title_2", "text", "H2")}
-                                className="outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 text-[#080300]"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectElem("who", "title_2", "text", "H2");
+                                }}
+                                className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 text-[#080300] ${
+                                  isSelectedElem("who", "title_2") ? "ring-2 ring-[#fe9201]" : ""
+                                }`}
                               >
                                 {currentSections.who.title_2}
                               </span>
@@ -570,15 +692,37 @@ export function WebflowStudio({
                         <p
                           contentEditable
                           suppressContentEditableWarning
+                          style={elemStyle("who", "copy")}
                           onBlur={(e) => updateSectionField("Home", "who", "copy", e.currentTarget.innerText)}
-                          onClick={() => selectElem("who", "copy", "text", "P")}
-                          className="text-base text-[#555365] leading-relaxed max-w-md outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("who", "copy", "text", "P");
+                          }}
+                          className={`text-base text-[#555365] leading-relaxed max-w-md outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
+                            isSelectedElem("who", "copy") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
                         >
                           {currentSections.who.copy}
                         </p>
 
-                        <div className="inline-flex items-center gap-3 text-base font-extrabold text-[#080300] cursor-pointer hover:text-[#fe9201] transition-colors">
-                          <span>{currentSections.who.link_text}</span>
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("who", "link_text", "text", "LINK");
+                          }}
+                          className="inline-flex items-center gap-3 text-base font-extrabold text-[#080300] cursor-pointer hover:text-[#fe9201] transition-colors"
+                        >
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("who", "link_text", true)}
+                            onBlur={(e) => updateSectionField("Home", "who", "link_text", e.currentTarget.innerText)}
+                            className={`outline-none rounded px-1 ${
+                              isSelectedElem("who", "link_text") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.who.link_text}
+                          </span>
                           <span className="text-lg font-bold">→</span>
                         </div>
                       </div>
@@ -587,18 +731,47 @@ export function WebflowStudio({
                         <img
                           src={currentSections.who.image || "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?auto=format&fit=crop&w=1400&q=80"}
                           alt=""
+                          style={elemStyle("who", "image")}
                           onClick={(e) => {
                             e.stopPropagation();
                             selectElem("who", "image", "image", "IMG");
                             setImagePopup({ sectionKey: "who", fieldKey: "image", currentSrc: currentSections.who.image });
                           }}
-                          className={`w-full object-cover rounded shadow-lg border-2 border-transparent hover:border-[#fe9201] cursor-pointer ${
-                            device === "mobile" ? "h-72" : "h-96"
-                          }`}
+                          className={`w-full object-cover rounded shadow-lg border-2 hover:border-[#fe9201] cursor-pointer ${
+                            isSelectedElem("who", "image") ? "border-[#fe9201]" : "border-transparent"
+                          } ${device === "mobile" ? "h-72" : "h-96"}`}
                         />
                         <div className="absolute -bottom-3 -left-3 bg-white p-4 border-t-2 border-[#fe9201] shadow-lg">
-                          <b className="block text-sm md:text-base text-[#080300] font-extrabold">{currentSections.who.badge_bold}</b>
-                          <span className="text-xs text-[#777]">{currentSections.who.badge_sub}</span>
+                          <b
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("who", "badge_bold", true)}
+                            onBlur={(e) => updateSectionField("Home", "who", "badge_bold", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("who", "badge_bold", "text", "B");
+                            }}
+                            className={`block text-sm md:text-base text-[#080300] font-extrabold outline-none rounded px-0.5 ${
+                              isSelectedElem("who", "badge_bold") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.who.badge_bold}
+                          </b>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("who", "badge_sub", true)}
+                            onBlur={(e) => updateSectionField("Home", "who", "badge_sub", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("who", "badge_sub", "text", "SPAN");
+                            }}
+                            className={`text-xs text-[#777] outline-none rounded px-0.5 ${
+                              isSelectedElem("who", "badge_sub") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.who.badge_sub}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -607,27 +780,59 @@ export function WebflowStudio({
 
                 {/* 4. Services Intro */}
                 {currentSections.services_intro && (
-                  <div className="py-20 px-12 bg-[#faf9f8] text-[#1a1a2e] text-center border-t border-[#e8e6e3]">
+                  <div
+                    onClick={() => selectElem("services_intro", "_section", "section", "SEC")}
+                    style={elemStyle("services_intro", "_section")}
+                    className={`py-20 px-12 bg-[#faf9f8] text-[#1a1a2e] text-center border-t border-[#e8e6e3] cursor-pointer ${
+                      isSelectedElem("services_intro", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""
+                    }`}
+                  >
                     <div className="max-w-3xl mx-auto space-y-3">
                       <div className="flex items-center justify-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
                         <span className="w-9 h-0.5 bg-[#fe9201] inline-block"></span>
-                        <span>{currentSections.services_intro.eyebrow}</span>
+                        <span
+                          contentEditable
+                          suppressContentEditableWarning
+                          style={elemStyle("services_intro", "eyebrow", true)}
+                          onBlur={(e) => updateSectionField("Home", "services_intro", "eyebrow", e.currentTarget.innerText)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("services_intro", "eyebrow", "text", "SPAN");
+                          }}
+                          className={`outline-none rounded px-1 ${
+                            isSelectedElem("services_intro", "eyebrow") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
+                        >
+                          {currentSections.services_intro.eyebrow}
+                        </span>
                       </div>
                       <h2
                         contentEditable
                         suppressContentEditableWarning
+                        style={elemStyle("services_intro", "title")}
                         onBlur={(e) => updateSectionField("Home", "services_intro", "title", e.currentTarget.innerText)}
-                        onClick={() => selectElem("services_intro", "title", "text", "H2")}
-                        className="text-4xl font-extrabold text-[#080300] tracking-tight outline-none"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectElem("services_intro", "title", "text", "H2");
+                        }}
+                        className={`text-4xl font-extrabold text-[#080300] tracking-tight outline-none rounded px-1 ${
+                          isSelectedElem("services_intro", "title") ? "ring-2 ring-[#fe9201]" : ""
+                        }`}
                       >
                         {currentSections.services_intro.title}
                       </h2>
                       <p
                         contentEditable
                         suppressContentEditableWarning
+                        style={elemStyle("services_intro", "copy")}
                         onBlur={(e) => updateSectionField("Home", "services_intro", "copy", e.currentTarget.innerText)}
-                        onClick={() => selectElem("services_intro", "copy", "text", "P")}
-                        className="text-sm text-[#626071] outline-none"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectElem("services_intro", "copy", "text", "P");
+                        }}
+                        className={`text-sm text-[#626071] outline-none rounded px-1 ${
+                          isSelectedElem("services_intro", "copy") ? "ring-2 ring-[#fe9201]" : ""
+                        }`}
                       >
                         {currentSections.services_intro.copy}
                       </p>
@@ -637,31 +842,94 @@ export function WebflowStudio({
 
                 {/* 5. Commitments Dark Section */}
                 {currentSections.commitments && (
-                  <div className={`bg-[#080300] text-white border-t border-white/10 relative overflow-hidden transition-all ${
-                    device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
-                  }`}>
+                  <div
+                    onClick={() => selectElem("commitments", "_section", "section", "SEC")}
+                    style={elemStyle("commitments", "_section")}
+                    className={`bg-[#080300] text-white border-t border-white/10 relative overflow-hidden transition-all cursor-pointer ${
+                      device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
+                    } ${isSelectedElem("commitments", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
+                  >
                     <div className={`max-w-6xl mx-auto items-center ${
                       device === "mobile" ? "grid grid-cols-1 gap-8" : "grid md:grid-cols-2 gap-12"
                     }`}>
                       <div className="space-y-4">
                         <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#fe9201]">
                           <span className="w-9 h-0.5 bg-[#fe9201] inline-block"></span>
-                          <span>{currentSections.commitments.eyebrow}</span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("commitments", "eyebrow", true)}
+                            onBlur={(e) => updateSectionField("Home", "commitments", "eyebrow", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("commitments", "eyebrow", "text", "SPAN");
+                            }}
+                            className={`outline-none rounded px-1 ${
+                              isSelectedElem("commitments", "eyebrow") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.commitments.eyebrow}
+                          </span>
                         </div>
                         <h2 className={`font-extrabold leading-tight text-white ${
                           device === "mobile" ? "text-2xl sm:text-3xl" : "text-4xl"
                         }`}>
-                          <span>{currentSections.commitments.title_1}</span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("commitments", "title_1", true)}
+                            onBlur={(e) => updateSectionField("Home", "commitments", "title_1", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("commitments", "title_1", "text", "H2");
+                            }}
+                            className={`outline-none rounded px-1 ${
+                              isSelectedElem("commitments", "title_1") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.commitments.title_1}
+                          </span>
                           <br />
-                          <span>{currentSections.commitments.title_2}</span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("commitments", "title_2", true)}
+                            onBlur={(e) => updateSectionField("Home", "commitments", "title_2", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("commitments", "title_2", "text", "H2");
+                            }}
+                            className={`outline-none rounded px-1 ${
+                              isSelectedElem("commitments", "title_2") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.commitments.title_2}
+                          </span>
                         </h2>
                         <div className={`grid gap-3 pt-4 text-xs font-bold text-[#cfcfcf] ${
                           device === "mobile" ? "grid-cols-1" : "grid-cols-2"
                         }`}>
                           {["commit_1", "commit_2", "commit_3", "commit_4"].map((k) => (
-                            <div key={k} className="flex items-center gap-2">
+                            <div
+                              key={k}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                selectElem("commitments", k, "text", "SPAN");
+                              }}
+                              className="flex items-center gap-2 cursor-pointer"
+                            >
                               <span className="text-[#fe9201]">✓</span>
-                              <span>{currentSections.commitments[k]}</span>
+                              <span
+                                contentEditable
+                                suppressContentEditableWarning
+                                style={elemStyle("commitments", k, true)}
+                                onBlur={(e) => updateSectionField("Home", "commitments", k, e.currentTarget.innerText)}
+                                className={`outline-none rounded px-1 ${
+                                  isSelectedElem("commitments", k) ? "ring-2 ring-[#fe9201]" : ""
+                                }`}
+                              >
+                                {currentSections.commitments[k]}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -671,15 +939,95 @@ export function WebflowStudio({
                         <img
                           src={currentSections.commitments.truck_image || "https://images.unsplash.com/photo-1657725099160-53c81f45e4df?auto=format&fit=crop&w=1400&q=80"}
                           alt=""
+                          style={elemStyle("commitments", "truck_image")}
                           onClick={(e) => {
                             e.stopPropagation();
                             selectElem("commitments", "truck_image", "image", "IMG");
                             setImagePopup({ sectionKey: "commitments", fieldKey: "truck_image", currentSrc: currentSections.commitments.truck_image });
                           }}
-                          className={`w-full object-cover rounded shadow-lg border-2 border-transparent hover:border-[#fe9201] cursor-pointer ${
-                            device === "mobile" ? "h-56" : "h-72"
-                          }`}
+                          className={`w-full object-cover rounded shadow-lg border-2 hover:border-[#fe9201] cursor-pointer ${
+                            isSelectedElem("commitments", "truck_image") ? "border-[#fe9201]" : "border-transparent"
+                          } ${device === "mobile" ? "h-56" : "h-72"}`}
                         />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. CTA Banner */}
+                {currentSections.cta && (
+                  <div
+                    onClick={() => selectElem("cta", "_section", "section", "SEC")}
+                    style={elemStyle("cta", "_section")}
+                    className={`bg-white text-[#080300] border-t-2 border-[#fe9201] cursor-pointer ${
+                      device === "mobile" ? "py-10 px-6" : "py-12 px-12"
+                    } ${isSelectedElem("cta", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
+                  >
+                    <div className={`max-w-6xl mx-auto flex gap-6 ${
+                      device === "mobile" ? "flex-col items-start" : "items-center justify-between"
+                    }`}>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
+                          <span className="w-9 h-0.5 bg-[#fe9201] inline-block"></span>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("cta", "eyebrow", true)}
+                            onBlur={(e) => updateSectionField("Home", "cta", "eyebrow", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("cta", "eyebrow", "text", "SPAN");
+                            }}
+                            className={`outline-none rounded px-1 ${
+                              isSelectedElem("cta", "eyebrow") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.cta.eyebrow}
+                          </span>
+                        </div>
+                        <h2
+                          contentEditable
+                          suppressContentEditableWarning
+                          style={elemStyle("cta", "title")}
+                          onBlur={(e) => updateSectionField("Home", "cta", "title", e.currentTarget.innerText)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("cta", "title", "text", "H2");
+                          }}
+                          className={`text-3xl font-medium tracking-tight text-[#080300] outline-none rounded px-1 ${
+                            isSelectedElem("cta", "title") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
+                        >
+                          {currentSections.cta.title}
+                        </h2>
+                      </div>
+                      <div className="flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          style={elemStyle("cta", "btn_enquire")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("cta", "btn_enquire", "text", "BTN");
+                          }}
+                          className={`px-6 py-3.5 bg-[#fe9201] text-[#080300] font-extrabold text-xs uppercase tracking-wider rounded cursor-pointer ${
+                            isSelectedElem("cta", "btn_enquire") ? "ring-2 ring-[#080300]" : ""
+                          }`}
+                        >
+                          {currentSections.cta.btn_enquire}
+                        </button>
+                        <button
+                          type="button"
+                          style={elemStyle("cta", "btn_whatsapp")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("cta", "btn_whatsapp", "text", "BTN");
+                          }}
+                          className={`px-6 py-3.5 bg-transparent text-[#080300] border border-[#080300] font-extrabold text-xs uppercase tracking-wider rounded cursor-pointer ${
+                            isSelectedElem("cta", "btn_whatsapp") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
+                        >
+                          {currentSections.cta.btn_whatsapp}
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -692,13 +1040,19 @@ export function WebflowStudio({
               <div className="space-y-0">
                 {/* Hero section of selected page */}
                 {currentSections.hero && (
-                  <div className={`relative bg-[#080300] text-white border-b border-white/10 overflow-hidden transition-all ${
-                    device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
-                  }`}>
+                  <div
+                    onClick={() => selectElem("hero", "_section", "section", "SEC")}
+                    style={elemStyle("hero", "_section")}
+                    className={`relative bg-[#080300] text-white border-b border-white/10 overflow-hidden transition-all cursor-pointer ${
+                      device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
+                    } ${isSelectedElem("hero", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
+                  >
                     <img
                       src={currentSections.hero.image || currentSections.hero.bg_image || "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?auto=format&fit=crop&w=1400&q=80"}
                       alt=""
-                      onClick={() => {
+                      style={elemStyle("hero", currentSections.hero.image ? "image" : "bg_image")}
+                      onClick={(e) => {
+                        e.stopPropagation();
                         const imgField = currentSections.hero.image ? "image" : "bg_image";
                         selectElem("hero", imgField, "image", "IMG");
                         setImagePopup({ sectionKey: "hero", fieldKey: imgField, currentSrc: currentSections.hero[imgField] });
@@ -711,9 +1065,15 @@ export function WebflowStudio({
                         <span
                           contentEditable
                           suppressContentEditableWarning
+                          style={elemStyle("hero", "eyebrow", true)}
                           onBlur={(e) => updateSectionField(activePage, "hero", "eyebrow", e.currentTarget.innerText)}
-                          onClick={() => selectElem("hero", "eyebrow", "text", "SPAN")}
-                          className="outline-none"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectElem("hero", "eyebrow", "text", "SPAN");
+                          }}
+                          className={`outline-none rounded px-1 ${
+                            isSelectedElem("hero", "eyebrow") ? "ring-2 ring-[#fe9201]" : ""
+                          }`}
                         >
                           {currentSections.hero.eyebrow}
                         </span>
@@ -721,22 +1081,34 @@ export function WebflowStudio({
                       <h1
                         contentEditable
                         suppressContentEditableWarning
+                        style={elemStyle("hero", "title")}
                         onBlur={(e) => updateSectionField(activePage, "hero", "title", e.currentTarget.innerText)}
-                        onClick={() => selectElem("hero", "title", "text", "H1")}
-                        className={`font-extrabold tracking-tight leading-tight outline-none text-white ${
-                          device === "mobile" ? "text-2xl sm:text-3xl" : "text-4xl md:text-5xl"
-                        }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectElem("hero", "title", "text", "H1");
+                        }}
+                        className={`font-normal tracking-[-0.045em] leading-[1.08] outline-none text-white rounded px-1 ${
+                          device === "mobile"
+                            ? "text-[42px]"
+                            : device === "tablet"
+                              ? "text-[52px]"
+                              : "text-[64px]"
+                        } ${isSelectedElem("hero", "title") ? "ring-2 ring-[#fe9201]" : ""}`}
                       >
                         {currentSections.hero.title}
                       </h1>
                       <p
                         contentEditable
                         suppressContentEditableWarning
+                        style={elemStyle("hero", "copy")}
                         onBlur={(e) => updateSectionField(activePage, "hero", "copy", e.currentTarget.innerText)}
-                        onClick={() => selectElem("hero", "copy", "text", "P")}
-                        className={`text-[#bbb] leading-relaxed outline-none ${
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectElem("hero", "copy", "text", "P");
+                        }}
+                        className={`text-[#bbb] leading-relaxed outline-none rounded px-1 ${
                           device === "mobile" ? "text-sm" : "text-base"
-                        }`}
+                        } ${isSelectedElem("hero", "copy") ? "ring-2 ring-[#fe9201]" : ""}`}
                       >
                         {currentSections.hero.copy}
                       </p>
@@ -752,12 +1124,16 @@ export function WebflowStudio({
                     .filter((k) => k !== "hero")
                     .map((secKey) => {
                       const sec = currentSections[secKey];
+                      const fieldKeys = Object.keys(sec).filter((k) => !k.startsWith("_"));
 
                       return (
                         <div
                           key={secKey}
-                          onClick={() => selectElem(secKey, "title", "text", "SECTION")}
-                          className="p-6 bg-[#faf9f8] border border-[#e8e6e3] rounded-xl hover:border-[#fe9201]/50 transition group cursor-pointer"
+                          onClick={() => selectElem(secKey, "_section", "section", "SEC")}
+                          style={elemStyle(secKey, "_section")}
+                          className={`p-6 bg-[#faf9f8] border rounded-xl hover:border-[#fe9201]/50 transition group cursor-pointer ${
+                            isSelectedElem(secKey, "_section") ? "border-[#fe9201] ring-2 ring-[#fe9201]/30" : "border-[#e8e6e3]"
+                          }`}
                         >
                           <div className="flex items-center justify-between mb-4 border-b border-[#e8e6e3] pb-2">
                             <span className="text-xs font-bold uppercase tracking-wider text-[#fe9201] flex items-center gap-1.5">
@@ -767,7 +1143,7 @@ export function WebflowStudio({
                           </div>
 
                           <div className="space-y-4">
-                            {Object.keys(sec).map((fieldKey) => {
+                            {fieldKeys.map((fieldKey) => {
                               const val = sec[fieldKey];
                               const isImg = fieldKey.includes("image") || fieldKey.includes("bg_");
 
@@ -778,12 +1154,15 @@ export function WebflowStudio({
                                     <img
                                       src={val}
                                       alt=""
+                                      style={elemStyle(secKey, fieldKey)}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         selectElem(secKey, fieldKey, "image", "IMG");
                                         setImagePopup({ sectionKey: secKey, fieldKey, currentSrc: val });
                                       }}
-                                      className="w-full max-h-56 object-cover rounded-lg border-2 border-transparent hover:border-[#fe9201] cursor-pointer"
+                                      className={`w-full max-h-56 object-cover rounded-lg border-2 hover:border-[#fe9201] cursor-pointer ${
+                                        isSelectedElem(secKey, fieldKey) ? "border-[#fe9201]" : "border-transparent"
+                                      }`}
                                     />
                                   </div>
                                 );
@@ -795,12 +1174,15 @@ export function WebflowStudio({
                                   <div
                                     contentEditable
                                     suppressContentEditableWarning
+                                    style={elemStyle(secKey, fieldKey)}
                                     onBlur={(e) => updateSectionField(activePage, secKey, fieldKey, e.currentTarget.innerText)}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       selectElem(secKey, fieldKey, "text", "FIELD");
                                     }}
-                                    className="p-2.5 bg-white border border-[#d8d6d3] rounded text-sm text-[#080300] outline-none hover:border-[#fe9201] transition"
+                                    className={`p-2.5 bg-white border rounded text-sm text-[#080300] outline-none hover:border-[#fe9201] transition ${
+                                      isSelectedElem(secKey, fieldKey) ? "border-[#fe9201] ring-2 ring-[#fe9201]/40" : "border-[#d8d6d3]"
+                                    }`}
                                   >
                                     {val}
                                   </div>
@@ -909,49 +1291,45 @@ export function WebflowStudio({
           <div className="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
             {/* 1. TAB: STYLE */}
             {rightTab === "style" && (
-              <div className="space-y-4">
-                <div className="border-b border-[#2b2b2b] pb-3">
-                  <div className="text-[10px] text-[#888] font-bold uppercase tracking-wider mb-1">
-                    Active Element Selector
-                  </div>
-                  <div className="bg-[#fe9201]/10 text-[#fe9201] border border-[#fe9201]/30 rounded-lg px-3 py-1.5 font-bold text-xs flex items-center justify-between">
-                    <span>{selectedElement.fieldKey}</span>
-                    <span className="text-[9px] bg-black/40 px-1.5 rounded uppercase font-mono">
-                      {selectedElement.tag}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Box Model visual diagram */}
-                <div>
-                  <div className="text-[10px] text-[#888] font-bold uppercase tracking-wider mb-2">
-                    Box Model (Margin / Padding)
-                  </div>
-                  <div className="border border-[#333] bg-[#222] p-3 rounded-lg text-center text-[10px] text-[#888]">
-                    <span>MARGIN (20px)</span>
-                    <div className="border border-[#444] bg-[#282828] p-3 mt-1 rounded text-white font-mono">
-                      <span>PADDING (16px)</span>
-                      <div className="bg-[#fe9201]/20 text-[#fe9201] py-1 mt-1 rounded font-bold">
-                        {selectedElement.fieldKey}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2 border-t border-[#2b2b2b] pt-3">
-                  <label className="text-[11px] text-white font-bold uppercase">
-                    Element Text / Value
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={currentSections[selectedElement.sectionKey]?.[selectedElement.fieldKey] || ""}
-                    onChange={(e) =>
-                      updateSectionField(activePage, selectedElement.sectionKey, selectedElement.fieldKey, e.target.value)
-                    }
-                    className="w-full bg-[#121212] border border-[#333] rounded-lg p-2.5 text-xs text-white outline-none focus:border-[#fe9201]"
-                  />
-                </div>
-              </div>
+              <StyleInspectorPanel
+                activePage={activePage}
+                selectedElement={selectedElement}
+                currentValue={
+                  selectedElement.fieldKey === "_section"
+                    ? ""
+                    : currentSections[selectedElement.sectionKey]?.[selectedElement.fieldKey] || ""
+                }
+                currentStyle={getElementStyleConfig(
+                  content,
+                  activePage,
+                  selectedElement.sectionKey,
+                  selectedElement.fieldKey,
+                )}
+                onChangeValue={(val) =>
+                  updateSectionField(
+                    activePage,
+                    selectedElement.sectionKey,
+                    selectedElement.fieldKey,
+                    val,
+                  )
+                }
+                onUpdateStyle={(patch) =>
+                  updateElementStyle(
+                    activePage,
+                    selectedElement.sectionKey,
+                    selectedElement.fieldKey,
+                    patch,
+                  )
+                }
+                onOpenImageModal={() =>
+                  setImagePopup({
+                    sectionKey: selectedElement.sectionKey,
+                    fieldKey: selectedElement.fieldKey,
+                    currentSrc:
+                      currentSections[selectedElement.sectionKey]?.[selectedElement.fieldKey] || "",
+                  })
+                }
+              />
             )}
 
             {/* 2. TAB: SETTINGS */}
