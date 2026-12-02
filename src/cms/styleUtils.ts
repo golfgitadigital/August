@@ -194,8 +194,14 @@ export function getBannerLayerStyles(
   const bg = sectionCfg.backgroundColor?.trim();
   let overlayStyle: React.CSSProperties;
 
-  if (bg === "transparent") {
-    overlayStyle = { backgroundColor: "transparent", background: "transparent" };
+  if (bg === "transparent" || bg === "none") {
+    // Keep the dark backing (#080300) on the section container so any image opacity
+    // < 1 does not expose white <body> behind white hero text as a milky veil,
+    // while completely removing the dark overlay layer itself.
+    if (sectionStyle) {
+      delete sectionStyle.backgroundColor;
+    }
+    overlayStyle = { backgroundColor: "transparent", background: "transparent", display: "none" };
   } else if (bg) {
     const hasAlpha =
       bg.startsWith("rgba(") ||
@@ -209,7 +215,11 @@ export function getBannerLayerStyles(
     overlayStyle = { backgroundColor: defaultOverlayColor };
   }
 
-  return { sectionStyle, overlayStyle, imageStyle };
+  return {
+    sectionStyle: sectionStyle && Object.keys(sectionStyle).length > 0 ? sectionStyle : undefined,
+    overlayStyle,
+    imageStyle,
+  };
 }
 
 /**
