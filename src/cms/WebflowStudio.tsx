@@ -532,10 +532,10 @@ export function WebflowStudio({
                   <div
                     onClick={() => selectElem("hero", "_section", "section", "SEC")}
                     style={heroBanner.sectionStyle}
-                    className={`relative overflow-hidden bg-[#080300] text-white group cursor-pointer border-2 transition-all ${
+                    className={`relative overflow-hidden bg-[#080300] text-white group cursor-pointer transition-all ${
                       isSelectedElem("hero", "_section")
-                        ? "border-[#fe9201]"
-                        : "border-transparent hover:border-[#fe9201]/40"
+                        ? "ring-2 ring-inset ring-[#fe9201]"
+                        : "hover:ring-1 hover:ring-inset hover:ring-[#fe9201]/40"
                     } ${device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-24 px-12"}`}
                   >
                     <img
@@ -548,7 +548,7 @@ export function WebflowStudio({
                         setImagePopup({ pageKey: "Home", sectionKey: "hero", fieldKey: "bg_image", currentSrc: currentSections.hero.bg_image });
                       }}
                       className={`absolute inset-0 w-full h-full object-cover transition cursor-pointer ${
-                        isSelectedElem("hero", "bg_image") ? "ring-2 ring-[#fe9201]" : ""
+                        isSelectedElem("hero", "bg_image") ? "ring-2 ring-inset ring-[#fe9201]" : ""
                       }`}
                     />
                     <div className="absolute inset-0 pointer-events-none" style={heroBanner.overlayStyle} />
