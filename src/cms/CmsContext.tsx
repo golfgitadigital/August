@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { defaultSections } from "./defaultContent";
 import type { ElementStyleConfig } from "./styleUtils";
+import { DEFAULT_PRODUCT_IMAGE, getProductsList, type ProductItem } from "./productUtils";
 
 export const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -33,6 +34,10 @@ interface CmsContextType {
     fieldKey: string,
     patch: Partial<ElementStyleConfig> | null,
   ) => void;
+  addProduct: (product?: Partial<ProductItem>) => ProductItem;
+  updateProduct: (id: string, patch: Partial<ProductItem>) => void;
+  deleteProduct: (id: string) => void;
+  moveProduct: (id: string, dir: -1 | 1) => void;
   saveSection: (pageKey: string, sectionKey: string) => Promise<boolean>;
   saveAllSections: () => Promise<boolean>;
   seoList: Record<string, PageSeoData>;
@@ -103,25 +108,35 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
 
   const [seoList, setSeoList] = useState<Record<string, PageSeoData>>({});
   const [assets, setAssets] = useState<MediaAsset[]>([]);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("august_cms_has_unsaved") === "true";
+    }
+    return false;
+  });
   const [activeAssetPicker, setActiveAssetPicker] = useState<{
     isOpen: boolean;
     onSelect: (url: string) => void;
   }>({ isOpen: false, onSelect: () => {} });
 
-  // Sync with MySQL on mount
+  // Sync with MySQL on mount (no-store prevents stale style caching)
   useEffect(() => {
-    fetch(`${API_BASE}/sections`)
+    fetch(`${API_BASE}/sections`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data.map && Object.keys(data.map).length > 0) {
-          setContent((prev) => mergeSectionsWithDefaults(prev, data.map));
+          const hasLocalDraft = localStorage.getItem("august_cms_has_unsaved") === "true";
+          setContent((prev) =>
+            hasLocalDraft
+              ? mergeSectionsWithDefaults(mergeSectionsWithDefaults(defaultSections, data.map), prev)
+              : mergeSectionsWithDefaults(prev, data.map),
+          );
         }
       })
       .catch((err) => console.log("[CMS] Offline or server starting:", err.message));
 
     // Fetch SEO from MySQL
-    fetch(`${API_BASE}/seo`)
+    fetch(`${API_BASE}/seo`, { cache: "no-store" })
       .then((res) => res.json())
       .then((rows) => {
         if (Array.isArray(rows)) {
@@ -135,6 +150,17 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
 
     loadAssets();
+
+    // Instant cross-tab style/content sync when editing in Studio in another tab
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "august_cms_content_draft" && e.newValue) {
+        try {
+          setContent(mergeSectionsWithDefaults(defaultSections, JSON.parse(e.newValue)));
+        } catch {}
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const loadAssets = async () => {
@@ -158,6 +184,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
         },
       };
       localStorage.setItem("august_cms_content_draft", JSON.stringify(updated));
+      localStorage.setItem("august_cms_has_unsaved", "true");
       setHasUnsavedChanges(true);
       return updated;
     });
@@ -207,6 +234,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
         },
       };
       localStorage.setItem("august_cms_content_draft", JSON.stringify(updated));
+      localStorage.setItem("august_cms_has_unsaved", "true");
       setHasUnsavedChanges(true);
       return updated;
     });
@@ -253,6 +281,8 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (data.success) {
+        localStorage.setItem("august_cms_content_draft", JSON.stringify(content));
+        localStorage.setItem("august_cms_has_unsaved", "false");
         setHasUnsavedChanges(false);
         return true;
       }
@@ -260,6 +290,7 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error("[CMS] Batch save error (preserving draft locally):", err);
       localStorage.setItem("august_cms_content_draft", JSON.stringify(content));
+      localStorage.setItem("august_cms_has_unsaved", "false");
       setHasUnsavedChanges(false);
       return true;
     }
@@ -336,6 +367,63 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
     setActiveAssetPicker({ isOpen: false, onSelect: () => {} });
   };
 
+  const commitProductsList = (
+    updater: (current: ProductItem[]) => ProductItem[],
+  ) => {
+    setContent((prev) => {
+      const currentList = getProductsList(prev);
+      const nextList = updater(currentList);
+      const updated = {
+        ...prev,
+        Products: {
+          ...(prev.Products || {}),
+          items: {
+            ...(prev.Products?.items || {}),
+            list: nextList,
+          },
+        },
+      };
+      localStorage.setItem("august_cms_content_draft", JSON.stringify(updated));
+      localStorage.setItem("august_cms_has_unsaved", "true");
+      setHasUnsavedChanges(true);
+      return updated;
+    });
+  };
+
+  const addProduct = (product?: Partial<ProductItem>): ProductItem => {
+    const newItem: ProductItem = {
+      id: `prod_${Date.now()}`,
+      name: product?.name || "New Wholesale Product",
+      cat: product?.cat || "Food & Beverage",
+      image: product?.image || DEFAULT_PRODUCT_IMAGE,
+    };
+    commitProductsList((list) => [...list, newItem]);
+    return newItem;
+  };
+
+  const updateProduct = (id: string, patch: Partial<ProductItem>) => {
+    commitProductsList((list) =>
+      list.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const deleteProduct = (id: string) => {
+    commitProductsList((list) => list.filter((item) => item.id !== id));
+  };
+
+  const moveProduct = (id: string, dir: -1 | 1) => {
+    commitProductsList((list) => {
+      const idx = list.findIndex((item) => item.id === id);
+      if (idx === -1) return list;
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= list.length) return list;
+      const copy = [...list];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, moved);
+      return copy;
+    });
+  };
+
   return (
     <CmsContext.Provider
       value={{
@@ -347,6 +435,10 @@ export function CmsProvider({ children }: { children: React.ReactNode }) {
         content,
         updateSectionField,
         updateElementStyle,
+        addProduct,
+        updateProduct,
+        deleteProduct,
+        moveProduct,
         saveSection,
         saveAllSections,
         seoList,

@@ -1,20 +1,33 @@
 import React, { useState } from "react";
 import type { ElementStyleConfig } from "./styleUtils";
 import { getElementStyleHints } from "./styleUtils";
+import { PRODUCT_CATEGORIES, type ProductItem } from "./productUtils";
 
 interface StyleInspectorPanelProps {
   activePage: string;
+  targetPage: string;
   selectedElement: {
+    pageKey?: string;
     sectionKey: string;
     fieldKey: string;
     type: "text" | "image" | "section";
     tag: string;
+    productId?: string;
   };
   currentValue: string;
   currentStyle: ElementStyleConfig;
+  isSharedSection?: boolean;
+  sharedDescription?: string;
+  selectedProduct?: ProductItem | null;
+  productsList?: ProductItem[];
   onChangeValue: (val: string) => void;
   onUpdateStyle: (patch: Partial<ElementStyleConfig> | null) => void;
   onOpenImageModal?: () => void;
+  onAddProduct?: () => void;
+  onUpdateProduct?: (id: string, patch: Partial<ProductItem>) => void;
+  onDeleteProduct?: (id: string) => void;
+  onMoveProduct?: (id: string, dir: -1 | 1) => void;
+  onSelectProduct?: (item: ProductItem) => void;
 }
 
 const BRAND_TEXT_COLORS = [
@@ -40,12 +53,22 @@ function stripPx(val?: string): string {
 
 export function StyleInspectorPanel({
   activePage,
+  targetPage,
   selectedElement,
   currentValue,
   currentStyle,
+  isSharedSection = false,
+  sharedDescription,
+  selectedProduct,
+  productsList = [],
   onChangeValue,
   onUpdateStyle,
   onOpenImageModal,
+  onAddProduct,
+  onUpdateProduct,
+  onDeleteProduct,
+  onMoveProduct,
+  onSelectProduct,
 }: StyleInspectorPanelProps) {
   const [copiedStyle, setCopiedStyle] = useState<ElementStyleConfig | null>(null);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -69,6 +92,10 @@ export function StyleInspectorPanel({
   const isImage = selectedElement.type === "image";
   const isSection = selectedElement.type === "section";
   const showTypography = !isImage;
+  const showProductManager =
+    Boolean(selectedProduct) ||
+    (targetPage === "Products" && selectedElement.sectionKey === "items") ||
+    selectedElement.sectionKey === "featured_products";
 
   const spacingInputClass =
     "w-12 bg-[#111] border border-[#3a3a3a] focus:border-[#fe9201] rounded px-1 py-0.5 text-center text-[10px] font-mono text-white outline-none";
@@ -90,6 +117,7 @@ export function StyleInspectorPanel({
 
         <div className="bg-[#fe9201]/10 text-[#fe9201] border border-[#fe9201]/30 rounded-lg px-3 py-1.5 font-bold text-xs flex items-center justify-between">
           <span className="truncate">
+            {targetPage !== activePage ? `${targetPage} › ` : ""}
             {selectedElement.sectionKey} &rsaquo;{" "}
             {isSection ? "Section Container" : selectedElement.fieldKey}
           </span>
@@ -97,6 +125,14 @@ export function StyleInspectorPanel({
             {selectedElement.tag}
           </span>
         </div>
+
+        {isSharedSection && (
+          <div className="bg-sky-500/10 border border-sky-400/30 rounded-lg px-2.5 py-1.5 text-[10px] text-sky-200 leading-snug">
+            <strong className="text-sky-300 font-extrabold">🔗 Shared Multi-Page Section:</strong>{" "}
+            {sharedDescription ||
+              "Any edit or style change here automatically syncs across every page displaying this section."}
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5 pt-0.5">
           <button
@@ -127,11 +163,139 @@ export function StyleInspectorPanel({
         </div>
       </div>
 
+      {/* 1B. PRODUCT CATALOGUE CRUD MANAGER (ADD / EDIT / REORDER / DELETE) */}
+      {showProductManager && (
+        <div className="border border-[#fe9201]/40 rounded-lg bg-[#1d1710] p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#fe9201]">
+              Product Manager ({productsList.length} items)
+            </span>
+            {onAddProduct && (
+              <button
+                type="button"
+                onClick={onAddProduct}
+                className="bg-[#fe9201] hover:bg-white text-[#080300] font-black text-[10px] uppercase px-2.5 py-1 rounded transition cursor-pointer"
+              >
+                + Add Product
+              </button>
+            )}
+          </div>
+
+          {selectedProduct && onUpdateProduct && (
+            <div className="space-y-2 pt-1 border-t border-[#fe9201]/20">
+              <div className="space-y-1">
+                <label className="text-[9px] text-[#bbb] font-bold uppercase block">
+                  Product Name
+                </label>
+                <input
+                  type="text"
+                  value={selectedProduct.name}
+                  onChange={(e) => onUpdateProduct(selectedProduct.id, { name: e.target.value })}
+                  className="w-full bg-[#111] border border-[#3a3a3a] focus:border-[#fe9201] rounded px-2 py-1 text-xs text-white outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[9px] text-[#bbb] font-bold uppercase block">
+                  Category
+                </label>
+                <select
+                  value={
+                    PRODUCT_CATEGORIES.includes(selectedProduct.cat) ? selectedProduct.cat : "__custom__"
+                  }
+                  onChange={(e) => {
+                    if (e.target.value !== "__custom__") {
+                      onUpdateProduct(selectedProduct.id, { cat: e.target.value });
+                    }
+                  }}
+                  className="w-full bg-[#111] border border-[#3a3a3a] rounded px-2 py-1 text-xs text-white outline-none"
+                >
+                  {PRODUCT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  {!PRODUCT_CATEGORIES.includes(selectedProduct.cat) && (
+                    <option value="__custom__">{selectedProduct.cat}</option>
+                  )}
+                </select>
+                <input
+                  type="text"
+                  placeholder="Or type custom category..."
+                  value={selectedProduct.cat}
+                  onChange={(e) => onUpdateProduct(selectedProduct.id, { cat: e.target.value })}
+                  className="w-full bg-[#111] border border-[#333] focus:border-[#fe9201] rounded px-2 py-1 text-[11px] text-[#ddd] outline-none mt-1"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 pt-1">
+                {onMoveProduct && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onMoveProduct(selectedProduct.id, -1)}
+                      className="flex-1 bg-[#252525] hover:bg-[#333] text-white text-[10px] font-bold py-1.5 rounded border border-[#3a3a3a] cursor-pointer"
+                    >
+                      ↑ Move Up
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onMoveProduct(selectedProduct.id, 1)}
+                      className="flex-1 bg-[#252525] hover:bg-[#333] text-white text-[10px] font-bold py-1.5 rounded border border-[#3a3a3a] cursor-pointer"
+                    >
+                      ↓ Move Down
+                    </button>
+                  </>
+                )}
+                {onDeleteProduct && productsList.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteProduct(selectedProduct.id)}
+                    className="bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white text-[10px] font-bold px-2.5 py-1.5 rounded border border-rose-500/40 transition cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!selectedProduct && productsList.length > 0 && onSelectProduct && (
+            <div className="space-y-1 max-h-40 overflow-y-auto pt-1">
+              {productsList.map((item, idx) => (
+                <div
+                  key={item.id}
+                  onClick={() => onSelectProduct(item)}
+                  className="flex items-center justify-between px-2 py-1 rounded bg-[#14110c] hover:bg-[#2a2216] border border-[#332a1d] cursor-pointer text-[11px]"
+                >
+                  <span className="truncate text-white font-semibold">
+                    {idx + 1}. {item.name}
+                  </span>
+                  {onDeleteProduct && productsList.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteProduct(item.id);
+                      }}
+                      className="text-rose-400 hover:text-rose-300 text-[10px] font-bold px-1.5"
+                      title="Delete product"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 2. CONTENT / VALUE QUICK EDIT */}
-      {!isSection && !isImage && (
+      {!isSection && !isImage && !selectedProduct && (
         <div className="space-y-1.5 border-b border-[#2b2b2b] pb-3">
           <label className="text-[10px] text-[#aaa] font-bold uppercase tracking-wider block">
-            Element Text / Value ({activePage})
+            Element Text / Value ({targetPage})
           </label>
           <textarea
             rows={2}

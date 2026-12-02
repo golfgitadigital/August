@@ -10,6 +10,7 @@ export function EditableText({
   className = "",
   style,
   disableCmsStyle = false,
+  overrideValue,
   children,
 }: {
   page: string;
@@ -19,10 +20,11 @@ export function EditableText({
   className?: string;
   style?: React.CSSProperties;
   disableCmsStyle?: boolean;
+  overrideValue?: string;
   children?: React.ReactNode;
 }) {
   const { isAdminMode, content, updateSectionField } = useCms();
-  const value = content[page]?.[section]?.[field] ?? children;
+  const value = overrideValue !== undefined ? overrideValue : (content[page]?.[section]?.[field] ?? children);
   const cmsStyle = disableCmsStyle
     ? undefined
     : getElementStyle(content, page, section, field, { inlineTextAlignSupport: true });
@@ -60,6 +62,7 @@ export function EditableImage({
   className = "",
   style,
   fallbackSrc,
+  overrideSrc,
 }: {
   page: string;
   section: string;
@@ -68,9 +71,10 @@ export function EditableImage({
   className?: string;
   style?: React.CSSProperties;
   fallbackSrc: string;
+  overrideSrc?: string;
 }) {
   const { isAdminMode, content, updateSectionField, openAssetPicker } = useCms();
-  const currentSrc = content[page]?.[section]?.[field] || fallbackSrc;
+  const currentSrc = overrideSrc || content[page]?.[section]?.[field] || fallbackSrc;
   const cmsStyle = getElementStyle(content, page, section, field);
   const mergedStyle = cmsStyle || style ? { ...cmsStyle, ...style } : undefined;
 

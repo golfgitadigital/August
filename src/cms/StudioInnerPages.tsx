@@ -1,37 +1,54 @@
 import React from "react";
+import { getElementStyle } from "./styleUtils";
+import { getProductsList, type ProductItem } from "./productUtils";
 
 interface StudioInnerPagesProps {
   activePage: string;
   device: "desktop" | "tablet" | "mobile";
+  content: Record<string, Record<string, any>>;
   currentSections: Record<string, any>;
-  isSelectedElem: (sectionKey: string, fieldKey: string) => boolean;
+  isSelectedElem: (sectionKey: string, fieldKey: string, pageKey?: string) => boolean;
   selectElem: (
     sectionKey: string,
     fieldKey: string,
     type: "text" | "image" | "section",
     tag: string,
+    pageKey?: string,
+    productId?: string,
   ) => void;
-  elemStyle: (
-    sectionKey: string,
-    fieldKey: string,
-    inlineTextAlignSupport?: boolean,
-  ) => React.CSSProperties | undefined;
   updateSectionField: (pageKey: string, sectionKey: string, fieldKey: string, value: any) => void;
-  setImagePopup: (popup: { sectionKey: string; fieldKey: string; currentSrc: string } | null) => void;
+  setImagePopup: (
+    popup: { pageKey?: string; sectionKey: string; fieldKey: string; currentSrc: string; productId?: string } | null,
+  ) => void;
+  onAddProduct: () => ProductItem;
+  onUpdateProduct: (id: string, patch: Partial<ProductItem>) => void;
+  onDeleteProduct: (id: string) => void;
+  onMoveProduct: (id: string, dir: -1 | 1) => void;
 }
 
 export function StudioInnerPages({
   activePage,
   device,
+  content,
   currentSections,
   isSelectedElem,
   selectElem,
-  elemStyle,
   updateSectionField,
   setImagePopup,
+  onAddProduct,
+  onUpdateProduct,
+  onDeleteProduct,
+  onMoveProduct,
 }: StudioInnerPagesProps) {
   const isMobile = device === "mobile";
   const padClass = isMobile ? "py-10 px-6" : device === "tablet" ? "py-14 px-8" : "py-16 px-12";
+
+  const elemStyle = (
+    sec: string,
+    field: string,
+    inlineTextAlignSupport = false,
+    pageOverride?: string,
+  ) => getElementStyle(content, pageOverride || activePage, sec, field, { inlineTextAlignSupport });
 
   const EditableSpan = ({
     sec,
@@ -39,29 +56,40 @@ export function StudioInnerPages({
     tag = "TXT",
     className = "",
     inlineAlign = false,
+    pageOverride,
   }: {
     sec: string;
     field: string;
     tag?: string;
     className?: string;
     inlineAlign?: boolean;
-  }) => (
-    <span
-      contentEditable
-      suppressContentEditableWarning
-      style={elemStyle(sec, field, inlineAlign)}
-      onBlur={(e) => updateSectionField(activePage, sec, field, e.currentTarget.innerText)}
-      onClick={(e) => {
-        e.stopPropagation();
-        selectElem(sec, field, "text", tag);
-      }}
-      className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
-        isSelectedElem(sec, field) ? "ring-2 ring-[#fe9201]" : ""
-      } ${className}`}
-    >
-      {currentSections[sec]?.[field]}
-    </span>
-  );
+    pageOverride?: string;
+  }) => {
+    const pKey = pageOverride || activePage;
+    const secData = content?.[pKey]?.[sec] || {};
+    return (
+      <span
+        contentEditable
+        suppressContentEditableWarning
+        style={elemStyle(sec, field, inlineAlign, pKey)}
+        onBlur={(e) => updateSectionField(pKey, sec, field, e.currentTarget.innerText)}
+        onClick={(e) => {
+          e.stopPropagation();
+          selectElem(sec, field, "text", tag, pKey);
+        }}
+        className={`outline-none hover:ring-1 hover:ring-[#fe9201] rounded px-1 ${
+          isSelectedElem(sec, field, pKey) ? "ring-2 ring-[#fe9201]" : ""
+        } ${className}`}
+      >
+        {secData[field]}
+      </span>
+    );
+  };
+
+  const productsList = getProductsList(content);
+  const sharedCta = content?.Home?.cta;
+  const sharedLeadership = content?.Home?.leadership;
+  const showSharedCta = ["About", "Services", "Products", "Gallery", "News"].includes(activePage) && sharedCta;
 
   return (
     <div className="space-y-0">
@@ -87,6 +115,7 @@ export function StudioInnerPages({
               const imgField = currentSections.hero.image ? "image" : "bg_image";
               selectElem("hero", imgField, "image", "IMG");
               setImagePopup({
+                pageKey: activePage,
                 sectionKey: "hero",
                 fieldKey: imgField,
                 currentSrc: currentSections.hero[imgField],
@@ -266,6 +295,76 @@ export function StudioInnerPages({
               </div>
             </div>
           )}
+
+          {/* SHARED LEADERSHIP SECTION (Synced with Home > leadership) */}
+          {sharedLeadership && (
+            <div
+              onClick={() => selectElem("leadership", "_section", "section", "SEC", "Home")}
+              style={elemStyle("leadership", "_section", false, "Home")}
+              className={`bg-[#f5f4f8] text-[#1a1a2e] border-t border-[#e8e6e3] ${padClass} cursor-pointer ${
+                isSelectedElem("leadership", "_section", "Home") ? "ring-2 ring-inset ring-[#fe9201]" : ""
+              }`}
+            >
+              <div className="max-w-6xl mx-auto space-y-8">
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <div className="space-y-2 max-w-2xl">
+                    <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
+                      <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
+                      <EditableSpan sec="leadership" field="eyebrow" tag="SPAN" pageOverride="Home" />
+                    </div>
+                    <h2 className="text-3xl md:text-4xl font-extrabold text-[#080300]">
+                      <EditableSpan sec="leadership" field="title" tag="H2" pageOverride="Home" />
+                    </h2>
+                    <p className="text-sm text-[#5e5c6e]">
+                      <EditableSpan sec="leadership" field="copy" tag="P" pageOverride="Home" />
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-1 rounded-full">
+                    🔗 Shared with Home
+                  </span>
+                </div>
+
+                <div className={`grid gap-6 ${isMobile ? "grid-cols-1" : "md:grid-cols-3"}`}>
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="bg-white border border-[#e3e2e8] rounded overflow-hidden">
+                      <img
+                        src={sharedLeadership[`leader_${i}_image`]}
+                        alt=""
+                        style={elemStyle("leadership", `leader_${i}_image`, false, "Home")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectElem("leadership", `leader_${i}_image`, "image", "IMG", "Home");
+                          setImagePopup({
+                            pageKey: "Home",
+                            sectionKey: "leadership",
+                            fieldKey: `leader_${i}_image`,
+                            currentSrc: sharedLeadership[`leader_${i}_image`],
+                          });
+                        }}
+                        className={`w-full h-56 object-cover cursor-pointer border-2 ${
+                          isSelectedElem("leadership", `leader_${i}_image`, "Home")
+                            ? "border-[#fe9201]"
+                            : "border-transparent hover:border-[#fe9201]"
+                        }`}
+                      />
+                      <div className="p-5 space-y-1.5">
+                        <span className="text-[10px] font-extrabold text-[#fe9201]">0{i}</span>
+                        <h3 className="text-base font-extrabold text-[#080300]">
+                          <EditableSpan sec="leadership" field={`leader_${i}_name`} tag="H3" pageOverride="Home" />
+                        </h3>
+                        <div className="text-xs font-bold text-[#fe9201]">
+                          <EditableSpan sec="leadership" field={`leader_${i}_role`} tag="B" pageOverride="Home" />
+                        </div>
+                        <p className="text-xs text-[#626071]">
+                          <EditableSpan sec="leadership" field={`leader_${i}_bio`} tag="P" pageOverride="Home" />
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -292,6 +391,7 @@ export function StudioInnerPages({
                         e.stopPropagation();
                         selectElem(secKey, "image", "image", "IMG");
                         setImagePopup({
+                          pageKey: activePage,
                           sectionKey: secKey,
                           fieldKey: "image",
                           currentSrc: currentSections[secKey].image,
@@ -303,9 +403,14 @@ export function StudioInnerPages({
                     />
                   </div>
                   <div className="space-y-4">
-                    <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
-                      <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
-                      <EditableSpan sec={secKey} field="eyebrow" tag="SPAN" />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
+                        <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
+                        <EditableSpan sec={secKey} field="eyebrow" tag="SPAN" />
+                      </div>
+                      <span className="text-[9px] font-bold uppercase bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                        🔗 Synced with Home
+                      </span>
                     </div>
                     <h2 className="text-3xl font-extrabold text-[#080300]">
                       <EditableSpan sec={secKey} field="title" tag="H2" />
@@ -372,7 +477,7 @@ export function StudioInnerPages({
         </>
       )}
 
-      {/* 4. PRODUCTS PAGE VISUAL SECTIONS — ALL 8 PRODUCTS FULLY EDITABLE */}
+      {/* 4. PRODUCTS PAGE VISUAL SECTIONS — DYNAMIC ADD / EDIT / REORDER / DELETE */}
       {activePage === "Products" && (currentSections.catalogue || currentSections.items) && (
         <div
           onClick={() => selectElem("catalogue", "_section", "section", "SEC")}
@@ -383,7 +488,7 @@ export function StudioInnerPages({
         >
           <div className="max-w-6xl mx-auto space-y-6">
             {currentSections.catalogue && (
-              <div className={`flex justify-between gap-4 ${isMobile ? "flex-col" : "items-end"}`}>
+              <div className={`flex justify-between gap-4 flex-wrap ${isMobile ? "flex-col" : "items-end"}`}>
                 <div className="space-y-2">
                   <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
                     <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
@@ -393,71 +498,169 @@ export function StudioInnerPages({
                     <EditableSpan sec="catalogue" field="title" tag="H2" />
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  style={elemStyle("catalogue", "btn_download")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    selectElem("catalogue", "btn_download", "text", "BTN");
-                  }}
-                  className="px-5 py-2.5 border border-[#080300] text-[#080300] font-extrabold text-xs uppercase rounded"
-                >
-                  <EditableSpan sec="catalogue" field="btn_download" tag="BTN" />
-                </button>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const created = onAddProduct();
+                      selectElem("items", `${created.id}_name`, "text", "H3", "Products", created.id);
+                    }}
+                    className="px-4 py-2.5 bg-[#fe9201] hover:bg-[#e08200] text-[#080300] font-black text-xs uppercase tracking-wider rounded shadow cursor-pointer"
+                  >
+                    + Add Product
+                  </button>
+                  <button
+                    type="button"
+                    style={elemStyle("catalogue", "btn_download")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectElem("catalogue", "btn_download", "text", "BTN");
+                    }}
+                    className="px-5 py-2.5 border border-[#080300] text-[#080300] font-extrabold text-xs uppercase rounded cursor-pointer"
+                  >
+                    <EditableSpan sec="catalogue" field="btn_download" tag="BTN" />
+                  </button>
+                </div>
               </div>
             )}
 
-            {currentSections.items && (
-              <div
-                onClick={(e) => {
-                  e.stopPropagation();
-                  selectElem("items", "_section", "section", "SEC");
-                }}
-                style={elemStyle("items", "_section")}
-                className={`grid gap-5 p-2 rounded ${isMobile ? "grid-cols-1" : "md:grid-cols-4"} ${
-                  isSelectedElem("items", "_section") ? "ring-2 ring-[#fe9201]" : ""
-                }`}
-              >
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <div key={n} className="border border-[#e3e2e8] rounded overflow-hidden bg-white shadow-sm">
-                    <div className="relative">
-                      <img
-                        src={currentSections.items[`prod_${n}_image`]}
-                        alt=""
-                        style={elemStyle("items", `prod_${n}_image`)}
+            <div className="flex items-center justify-between text-[11px] bg-sky-50 border border-sky-200 text-sky-900 px-3 py-2 rounded">
+              <span>
+                <strong>🔗 Synced Product Catalogue ({productsList.length} products):</strong> First 4 products also show on the Home page.
+              </span>
+              <span className="text-[10px] font-bold text-sky-700">Add / Edit / Reorder / Delete below</span>
+            </div>
+
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                selectElem("items", "_section", "section", "SEC");
+              }}
+              style={elemStyle("items", "_section")}
+              className={`grid gap-5 p-2 rounded ${isMobile ? "grid-cols-1" : "md:grid-cols-4"} ${
+                isSelectedElem("items", "_section") ? "ring-2 ring-[#fe9201]" : ""
+              }`}
+            >
+              {productsList.map((prod, idx) => (
+                <div
+                  key={prod.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectElem("items", `${prod.id}_name`, "text", "H3", "Products", prod.id);
+                  }}
+                  className={`border rounded overflow-hidden bg-white shadow-sm relative group transition ${
+                    isSelectedElem("items", `${prod.id}_name`) ||
+                    isSelectedElem("items", `${prod.id}_cat`) ||
+                    isSelectedElem("items", `${prod.id}_image`)
+                      ? "border-[#fe9201] ring-2 ring-[#fe9201]/40"
+                      : "border-[#e3e2e8]"
+                  }`}
+                >
+                  {/* Card Quick Actions */}
+                  <div className="absolute top-2 right-2 z-10 flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        title="Move Left"
                         onClick={(e) => {
                           e.stopPropagation();
-                          selectElem("items", `prod_${n}_image`, "image", "IMG");
-                          setImagePopup({
-                            sectionKey: "items",
-                            fieldKey: `prod_${n}_image`,
-                            currentSrc: currentSections.items[`prod_${n}_image`],
-                          });
+                          onMoveProduct(prod.id, -1);
                         }}
-                        className={`w-full h-40 object-cover border-2 cursor-pointer ${
-                          isSelectedElem("items", `prod_${n}_image`)
-                            ? "border-[#fe9201]"
-                            : "border-transparent hover:border-[#fe9201]"
-                        }`}
-                      />
-                    </div>
-                    <div className="p-4 space-y-1.5">
-                      <div className="text-[10px] font-bold uppercase text-[#fe9201]">
-                        <EditableSpan sec="items" field={`prod_${n}_cat`} tag="TXT" />
-                      </div>
-                      <div className="font-extrabold text-[#080300] text-sm">
-                        <EditableSpan sec="items" field={`prod_${n}_name`} tag="H3" />
-                      </div>
-                      {currentSections.catalogue?.enquire_text && (
-                        <div className="text-[11px] font-bold uppercase text-[#080300]/70 pt-1">
-                          <EditableSpan sec="catalogue" field="enquire_text" tag="TXT" /> →
-                        </div>
-                      )}
-                    </div>
+                        className="w-6 h-6 bg-black/75 hover:bg-[#fe9201] text-white hover:text-[#080300] rounded text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                      >
+                        ←
+                      </button>
+                    )}
+                    {idx < productsList.length - 1 && (
+                      <button
+                        type="button"
+                        title="Move Right"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onMoveProduct(prod.id, 1);
+                        }}
+                        className="w-6 h-6 bg-black/75 hover:bg-[#fe9201] text-white hover:text-[#080300] rounded text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                      >
+                        →
+                      </button>
+                    )}
+                    {productsList.length > 1 && (
+                      <button
+                        type="button"
+                        title="Delete Product"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteProduct(prod.id);
+                        }}
+                        className="px-2 h-6 bg-rose-600/90 hover:bg-rose-600 text-white rounded text-[10px] font-extrabold flex items-center justify-center cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
+
+                  <img
+                    src={prod.image}
+                    alt={prod.name}
+                    style={elemStyle("items", `${prod.id}_image`)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectElem("items", `${prod.id}_image`, "image", "IMG", "Products", prod.id);
+                      setImagePopup({
+                        pageKey: "Products",
+                        sectionKey: "items",
+                        fieldKey: `${prod.id}_image`,
+                        currentSrc: prod.image,
+                        productId: prod.id,
+                      });
+                    }}
+                    className={`w-full h-40 object-cover border-b cursor-pointer ${
+                      isSelectedElem("items", `${prod.id}_image`)
+                        ? "ring-2 ring-[#fe9201]"
+                        : "border-[#e3e2e8]"
+                    }`}
+                  />
+                  <div className="p-4 space-y-1.5">
+                    <div
+                      contentEditable
+                      suppressContentEditableWarning
+                      style={elemStyle("items", `${prod.id}_cat`)}
+                      onBlur={(e) => onUpdateProduct(prod.id, { cat: e.currentTarget.innerText })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectElem("items", `${prod.id}_cat`, "text", "TXT", "Products", prod.id);
+                      }}
+                      className={`text-[10px] font-bold uppercase text-[#fe9201] outline-none rounded px-1 ${
+                        isSelectedElem("items", `${prod.id}_cat`) ? "ring-2 ring-[#fe9201]" : ""
+                      }`}
+                    >
+                      {prod.cat}
+                    </div>
+                    <div
+                      contentEditable
+                      suppressContentEditableWarning
+                      style={elemStyle("items", `${prod.id}_name`)}
+                      onBlur={(e) => onUpdateProduct(prod.id, { name: e.currentTarget.innerText })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectElem("items", `${prod.id}_name`, "text", "H3", "Products", prod.id);
+                      }}
+                      className={`font-extrabold text-[#080300] text-sm outline-none rounded px-1 ${
+                        isSelectedElem("items", `${prod.id}_name`) ? "ring-2 ring-[#fe9201]" : ""
+                      }`}
+                    >
+                      {prod.name}
+                    </div>
+                    {currentSections.catalogue?.enquire_text && (
+                      <div className="text-[11px] font-bold uppercase text-[#080300]/70 pt-1">
+                        <EditableSpan sec="catalogue" field="enquire_text" tag="TXT" /> →
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
 
             {currentSections.catalogue && (
               <p className="text-xs text-[#666] bg-[#f5f4f8] p-4 rounded border border-[#e3e2e8]">
@@ -498,6 +701,7 @@ export function StudioInnerPages({
                       e.stopPropagation();
                       selectElem("operations", `img_${n}`, "image", "IMG");
                       setImagePopup({
+                        pageKey: activePage,
                         sectionKey: "operations",
                         fieldKey: `img_${n}`,
                         currentSrc: currentSections.operations[`img_${n}`],
@@ -519,7 +723,7 @@ export function StudioInnerPages({
         </div>
       )}
 
-      {/* 6. NEWS PAGE VISUAL SECTIONS — ALL 4 ARTICLES FULLY EDITABLE */}
+      {/* 6. NEWS PAGE VISUAL SECTIONS — ALL 4 ARTICLES FULLY EDITABLE (Synced with Home) */}
       {activePage === "News" && currentSections.feed && (
         <div
           onClick={() => selectElem("feed", "_section", "section", "SEC")}
@@ -528,43 +732,51 @@ export function StudioInnerPages({
             isSelectedElem("feed", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""
           }`}
         >
-          <div className={`max-w-6xl mx-auto grid gap-6 ${isMobile ? "grid-cols-1" : "md:grid-cols-2"}`}>
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="border border-[#e3e2e8] rounded overflow-hidden bg-[#faf9f8]">
-                <img
-                  src={currentSections.feed[`art_${n}_image`]}
-                  alt=""
-                  style={elemStyle("feed", `art_${n}_image`)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    selectElem("feed", `art_${n}_image`, "image", "IMG");
-                    setImagePopup({
-                      sectionKey: "feed",
-                      fieldKey: `art_${n}_image`,
-                      currentSrc: currentSections.feed[`art_${n}_image`],
-                    });
-                  }}
-                  className={`w-full h-44 object-cover border-2 cursor-pointer ${
-                    isSelectedElem("feed", `art_${n}_image`)
-                      ? "border-[#fe9201]"
-                      : "border-transparent hover:border-[#fe9201]"
-                  }`}
-                />
-                <div className="p-5 space-y-2">
-                  <div className="text-[11px] font-bold uppercase text-[#fe9201] flex items-center gap-1.5">
-                    <EditableSpan sec="feed" field={`art_${n}_cat`} tag="TXT" />
-                    <span>·</span>
-                    <EditableSpan sec="feed" field={`art_${n}_date`} tag="TXT" />
-                  </div>
-                  <h3 className="text-lg font-extrabold text-[#080300]">
-                    <EditableSpan sec="feed" field={`art_${n}_title`} tag="H3" />
-                  </h3>
-                  <div className="text-xs font-extrabold uppercase text-[#080300] pt-1">
-                    <EditableSpan sec="feed" field="read_more" tag="SPAN" /> →
+          <div className="max-w-6xl mx-auto space-y-5">
+            <div className="flex items-center justify-between text-[11px] bg-sky-50 border border-sky-200 text-sky-900 px-3 py-2 rounded">
+              <span>
+                <strong>🔗 Synced Trade Briefs:</strong> Editing articles here updates both News page and Home page automatically.
+              </span>
+            </div>
+            <div className={`grid gap-6 ${isMobile ? "grid-cols-1" : "md:grid-cols-2"}`}>
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="border border-[#e3e2e8] rounded overflow-hidden bg-[#faf9f8]">
+                  <img
+                    src={currentSections.feed[`art_${n}_image`]}
+                    alt=""
+                    style={elemStyle("feed", `art_${n}_image`)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectElem("feed", `art_${n}_image`, "image", "IMG");
+                      setImagePopup({
+                        pageKey: activePage,
+                        sectionKey: "feed",
+                        fieldKey: `art_${n}_image`,
+                        currentSrc: currentSections.feed[`art_${n}_image`],
+                      });
+                    }}
+                    className={`w-full h-44 object-cover border-2 cursor-pointer ${
+                      isSelectedElem("feed", `art_${n}_image`)
+                        ? "border-[#fe9201]"
+                        : "border-transparent hover:border-[#fe9201]"
+                    }`}
+                  />
+                  <div className="p-5 space-y-2">
+                    <div className="text-[11px] font-bold uppercase text-[#fe9201] flex items-center gap-1.5">
+                      <EditableSpan sec="feed" field={`art_${n}_cat`} tag="TXT" />
+                      <span>·</span>
+                      <EditableSpan sec="feed" field={`art_${n}_date`} tag="TXT" />
+                    </div>
+                    <h3 className="text-lg font-extrabold text-[#080300]">
+                      <EditableSpan sec="feed" field={`art_${n}_title`} tag="H3" />
+                    </h3>
+                    <div className="text-xs font-extrabold uppercase text-[#080300] pt-1">
+                      <EditableSpan sec="feed" field="read_more" tag="SPAN" /> →
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -655,9 +867,14 @@ export function StudioInnerPages({
                 style={elemStyle("info", "_section")}
                 className="space-y-5 cursor-pointer"
               >
-                <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
-                  <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
-                  <EditableSpan sec="info" field="eyebrow" tag="SPAN" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
+                    <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
+                    <EditableSpan sec="info" field="eyebrow" tag="SPAN" />
+                  </div>
+                  <span className="text-[9px] font-bold uppercase bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                    🔗 Synced with Footer
+                  </span>
                 </div>
                 <h2 className="text-3xl font-extrabold text-[#080300]">
                   <EditableSpan sec="info" field="title" tag="H2" />
@@ -718,6 +935,60 @@ export function StudioInnerPages({
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 9. SHARED CTA BANNER (Synced with Home > cta across About, Services, Products, Gallery, News) */}
+      {showSharedCta && (
+        <div
+          onClick={() => selectElem("cta", "_section", "section", "SEC", "Home")}
+          style={elemStyle("cta", "_section", false, "Home")}
+          className={`bg-white text-[#080300] border-t-2 border-[#fe9201] cursor-pointer ${
+            isMobile ? "py-10 px-6" : "py-12 px-12"
+          } ${isSelectedElem("cta", "_section", "Home") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
+        >
+          <div className={`max-w-6xl mx-auto flex gap-6 ${isMobile ? "flex-col items-start" : "items-center justify-between"}`}>
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
+                <span className="w-9 h-0.5 bg-[#fe9201] inline-block" />
+                <EditableSpan sec="cta" field="eyebrow" tag="SPAN" inlineAlign pageOverride="Home" />
+                <span className="text-[9px] font-bold uppercase bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                  🔗 Shared CTA
+                </span>
+              </div>
+              <h2 className="text-3xl font-medium tracking-tight text-[#080300]">
+                <EditableSpan sec="cta" field="title" tag="H2" pageOverride="Home" />
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                style={elemStyle("cta", "btn_enquire", false, "Home")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectElem("cta", "btn_enquire", "text", "BTN", "Home");
+                }}
+                className={`px-6 py-3.5 bg-[#fe9201] text-[#080300] font-extrabold text-xs uppercase tracking-wider rounded cursor-pointer ${
+                  isSelectedElem("cta", "btn_enquire", "Home") ? "ring-2 ring-[#080300]" : ""
+                }`}
+              >
+                <EditableSpan sec="cta" field="btn_enquire" tag="BTN" pageOverride="Home" />
+              </button>
+              <button
+                type="button"
+                style={elemStyle("cta", "btn_whatsapp", false, "Home")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectElem("cta", "btn_whatsapp", "text", "BTN", "Home");
+                }}
+                className={`px-6 py-3.5 bg-transparent text-[#080300] border border-[#080300] font-extrabold text-xs uppercase tracking-wider rounded cursor-pointer ${
+                  isSelectedElem("cta", "btn_whatsapp", "Home") ? "ring-2 ring-[#fe9201]" : ""
+                }`}
+              >
+                <EditableSpan sec="cta" field="btn_whatsapp" tag="BTN" pageOverride="Home" />
+              </button>
+            </div>
           </div>
         </div>
       )}

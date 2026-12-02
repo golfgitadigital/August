@@ -4,8 +4,22 @@ import { defaultSections } from "./defaultContent";
 import { StyleInspectorPanel } from "./StyleInspectorPanel";
 import { StudioInnerPages } from "./StudioInnerPages";
 import { getElementStyle, getElementStyleConfig } from "./styleUtils";
+import { getProductsList, type ProductItem } from "./productUtils";
 
 type DeviceMode = "desktop" | "tablet" | "mobile";
+
+const SHARED_SECTION_META: Record<string, string> = {
+  "Home:cta": "Shared CTA banner — edits apply across Home, About, Services, Products, Gallery, and News.",
+  "Home:leadership": "Shared Leadership section — edits apply across both Home and About pages.",
+  "Home:featured_products": "Synced with the Products catalogue — first 4 products appear here on Home.",
+  "Products:items": "Synced Product Catalogue — adding, editing, or deleting products updates both Products and Home.",
+  "Home:news_preview": "Synced with News & Insights — first 3 articles appear here on Home.",
+  "News:feed": "Synced Trade Briefs — editing articles updates both News and Home.",
+  "Services:fmcg": "Shared Service #01 — title, description, and image sync between Home and Services.",
+  "Services:trading": "Shared Service #02 — title, description, and image sync between Home and Services.",
+  "Services:mining": "Shared Service #03 — title, description, and image sync between Home and Services.",
+  "Contact:info": "Shared Contact Details — phone, email, and address also update the site-wide Footer.",
+};
 
 export function WebflowStudio({
   page: initialPage = "Home",
@@ -20,6 +34,10 @@ export function WebflowStudio({
     content,
     updateSectionField,
     updateElementStyle,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    moveProduct,
     saveAllSections,
     hasUnsavedChanges,
     seoList,
@@ -35,21 +53,26 @@ export function WebflowStudio({
   const [leftTab, setLeftTab] = useState<"navigator" | "assets">("navigator");
 
   const [selectedElement, setSelectedElement] = useState<{
+    pageKey?: string;
     sectionKey: string;
     fieldKey: string;
     type: "text" | "image" | "section";
     tag: string;
+    productId?: string;
   }>({
+    pageKey: initialPage,
     sectionKey: "hero",
-    fieldKey: "title_1",
+    fieldKey: initialPage === "Home" ? "title_1" : "title",
     type: "text",
     tag: "H1",
   });
 
   const [imagePopup, setImagePopup] = useState<{
+    pageKey?: string;
     sectionKey: string;
     fieldKey: string;
     currentSrc: string;
+    productId?: string;
     x?: number;
     y?: number;
   } | null>(null);
@@ -82,21 +105,47 @@ export function WebflowStudio({
   const containerWidth =
     device === "desktop" ? "100%" : device === "tablet" ? "768px" : "390px";
 
+  const productsList = getProductsList(content);
+  const targetPage = selectedElement.pageKey || activePage;
+  const sharedDesc = SHARED_SECTION_META[`${targetPage}:${selectedElement.sectionKey}`];
+  const selectedProduct: ProductItem | null =
+    selectedElement.productId
+      ? productsList.find((p) => p.id === selectedElement.productId) || null
+      : null;
+
   // Helper for selecting elements
   const selectElem = (
     sectionKey: string,
     fieldKey: string,
     type: "text" | "image" | "section",
     tag: string,
+    pageKey?: string,
+    productId?: string,
   ) => {
-    setSelectedElement({ sectionKey, fieldKey, type, tag });
+    setSelectedElement({
+      pageKey: pageKey || activePage,
+      sectionKey,
+      fieldKey,
+      type,
+      tag,
+      productId,
+    });
   };
 
-  const isSelectedElem = (sectionKey: string, fieldKey: string) =>
-    selectedElement.sectionKey === sectionKey && selectedElement.fieldKey === fieldKey;
+  const isSelectedElem = (sectionKey: string, fieldKey: string, pageKey?: string) =>
+    (selectedElement.pageKey || activePage) === (pageKey || activePage) &&
+    selectedElement.sectionKey === sectionKey &&
+    selectedElement.fieldKey === fieldKey;
 
-  const elemStyle = (sectionKey: string, fieldKey: string, inlineTextAlignSupport = false) =>
-    getElementStyle(content, activePage, sectionKey, fieldKey, { inlineTextAlignSupport });
+  const elemStyle = (
+    sectionKey: string,
+    fieldKey: string,
+    inlineTextAlignSupport = false,
+    pageKey?: string,
+  ) =>
+    getElementStyle(content, pageKey || activePage, sectionKey, fieldKey, {
+      inlineTextAlignSupport,
+    });
 
   return (
     <div className="admin-portal fixed inset-0 bg-[#121212] text-[#d1d1d1] flex flex-col font-sans select-none overflow-hidden z-[999999]">
@@ -120,6 +169,7 @@ export function WebflowStudio({
                 setActivePage(e.target.value);
                 const firstSec = Object.keys(content[e.target.value] || defaultSections[e.target.value] || {})[0] || "hero";
                 setSelectedElement({
+                  pageKey: e.target.value,
                   sectionKey: firstSec,
                   fieldKey: e.target.value === "Home" ? "title_1" : "title",
                   type: "text",
@@ -138,8 +188,19 @@ export function WebflowStudio({
           </div>
 
           <div className="text-[11px] text-[#777] hidden md:flex items-center gap-1 font-mono">
-            <span>body</span> &gt; <span className="text-[#fe9201]">{selectedElement.sectionKey}</span> &gt;{" "}
+            <span>body</span> &gt;{" "}
+            {targetPage !== activePage && (
+              <>
+                <span className="text-sky-400">[{targetPage}]</span> &gt;{" "}
+              </>
+            )}
+            <span className="text-[#fe9201]">{selectedElement.sectionKey}</span> &gt;{" "}
             <span className="text-white">{selectedElement.fieldKey}</span>
+            {sharedDesc && (
+              <span className="ml-2 text-[9px] bg-sky-500/20 text-sky-300 border border-sky-400/30 px-1.5 py-0.5 rounded font-sans font-bold">
+                🔗 Synced
+              </span>
+            )}
           </div>
         </div>
 
@@ -252,8 +313,14 @@ export function WebflowStudio({
 
               {Object.keys(currentSections).map((secKey) => {
                 const sec = currentSections[secKey];
-                const isSecActive = selectedElement.sectionKey === secKey;
-                const fieldKeys = Object.keys(sec).filter((k) => !k.startsWith("_"));
+                const isSecActive =
+                  selectedElement.sectionKey === secKey &&
+                  (selectedElement.pageKey || activePage) === activePage;
+                const isProductItemsSec = activePage === "Products" && secKey === "items";
+                const fieldKeys = Object.keys(sec).filter(
+                  (k) => !k.startsWith("_") && k !== "list" && !(isProductItemsSec && /^prod_\d+_/.test(k)),
+                );
+                const isShared = Boolean(SHARED_SECTION_META[`${activePage}:${secKey}`]);
 
                 return (
                   <div key={secKey} className="space-y-0.5">
@@ -267,9 +334,10 @@ export function WebflowStudio({
                             : "hover:bg-[#222] text-[#888]"
                       }`}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 truncate">
                         <span className={selectedElement.fieldKey === "_section" && isSecActive ? "text-[#080300]" : "text-[#fe9201]"}>📁</span>
-                        <span className="capitalize">{secKey.replace(/_/g, " ")}</span>
+                        <span className="capitalize truncate">{secKey.replace(/_/g, " ")}</span>
+                        {isShared && <span title="Shared across pages" className="text-[10px]">🔗</span>}
                       </div>
                       <span className="text-[9px] bg-black/40 text-[#888] px-1.5 rounded uppercase font-mono">
                         Sec
@@ -277,9 +345,59 @@ export function WebflowStudio({
                     </div>
 
                     <div className="pl-4 space-y-0.5">
+                      {isProductItemsSec && (
+                        <div className="space-y-1 pb-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const created = addProduct();
+                              selectElem("items", `${created.id}_name`, "text", "H3", "Products", created.id);
+                            }}
+                            className="w-full py-1 px-2 bg-[#fe9201]/20 hover:bg-[#fe9201] text-[#fe9201] hover:text-[#080300] border border-[#fe9201]/40 rounded text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                          >
+                            + Add Product
+                          </button>
+                          {productsList.map((prod, idx) => {
+                            const isProdSel = selectedElement.productId === prod.id;
+                            return (
+                              <div
+                                key={prod.id}
+                                onClick={() =>
+                                  selectElem("items", `${prod.id}_name`, "text", "H3", "Products", prod.id)
+                                }
+                                className={`flex items-center justify-between px-2 py-1 rounded text-[11px] cursor-pointer transition ${
+                                  isProdSel
+                                    ? "bg-[#fe9201] text-[#080300] font-black"
+                                    : "hover:bg-[#252525] text-[#aaa] hover:text-white"
+                                }`}
+                              >
+                                <span className="truncate">
+                                  {idx + 1}. {prod.name}
+                                </span>
+                                {productsList.length > 1 && (
+                                  <button
+                                    type="button"
+                                    title="Delete product"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      deleteProduct(prod.id);
+                                    }}
+                                    className={`text-[10px] px-1 rounded font-bold ${
+                                      isProdSel ? "text-[#080300] hover:bg-black/15" : "text-rose-400 hover:bg-rose-500/20"
+                                    }`}
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       {fieldKeys.map((fieldKey) => {
                         const isSelected =
-                          selectedElement.sectionKey === secKey && selectedElement.fieldKey === fieldKey;
+                          isSecActive && selectedElement.fieldKey === fieldKey;
                         const isImg =
                           fieldKey.includes("image") ||
                           fieldKey.includes("bg_") ||
@@ -303,6 +421,7 @@ export function WebflowStudio({
                               selectElem(secKey, fieldKey, isImg ? "image" : "text", tagLabel);
                               if (isImg) {
                                 setImagePopup({
+                                  pageKey: activePage,
                                   sectionKey: secKey,
                                   fieldKey,
                                   currentSrc: sec[fieldKey],
@@ -357,7 +476,11 @@ export function WebflowStudio({
                     key={asset.id}
                     onClick={() => {
                       if (selectedElement.type === "image") {
-                        updateSectionField(activePage, selectedElement.sectionKey, selectedElement.fieldKey, asset.url);
+                        if (selectedElement.productId) {
+                          updateProduct(selectedElement.productId, { image: asset.url });
+                        } else {
+                          updateSectionField(targetPage, selectedElement.sectionKey, selectedElement.fieldKey, asset.url);
+                        }
                         if (imagePopup) {
                           setImagePopup({ ...imagePopup, currentSrc: asset.url });
                         }
@@ -855,69 +978,87 @@ export function WebflowStudio({
                             isSelectedElem("services_cards", "_section") ? "ring-2 ring-[#fe9201] rounded p-1" : ""
                           }`}
                         >
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <div key={n} className="bg-white border border-[#e3e2e8] rounded overflow-hidden shadow-sm">
-                              <div className="relative h-44">
-                                <img
-                                  src={currentSections.services_cards[`svc_${n}_image`]}
-                                  alt=""
-                                  style={elemStyle("services_cards", `svc_${n}_image`)}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    selectElem("services_cards", `svc_${n}_image`, "image", "IMG");
-                                    setImagePopup({
-                                      sectionKey: "services_cards",
-                                      fieldKey: `svc_${n}_image`,
-                                      currentSrc: currentSections.services_cards[`svc_${n}_image`],
-                                    });
-                                  }}
-                                  className={`w-full h-full object-cover cursor-pointer border-2 ${
-                                    isSelectedElem("services_cards", `svc_${n}_image`)
-                                      ? "border-[#fe9201]"
-                                      : "border-transparent hover:border-[#fe9201]"
-                                  }`}
-                                />
-                                <span className="absolute top-3 left-3 bg-[#080300] text-white text-[10px] font-extrabold px-2 py-1 rounded">
-                                  {currentSections.services_cards[`svc_${n}_num`]}
-                                </span>
-                              </div>
-                              <div className="p-5 space-y-1.5">
-                                <div className="text-[10px] font-bold uppercase text-[#fe9201]">
-                                  {currentSections.services_cards[`svc_${n}_num`]} / Service
+                          {[1, 2, 3, 4, 5].map((n) => {
+                            const sharedSvcKeys: Record<number, string> = { 1: "fmcg", 2: "trading", 3: "mining" };
+                            const sharedKey = sharedSvcKeys[n];
+                            const cardPage = sharedKey ? "Services" : "Home";
+                            const cardSec = sharedKey || "services_cards";
+                            const titleField = sharedKey ? "title" : `svc_${n}_title`;
+                            const copyField = sharedKey ? "copy" : `svc_${n}_copy`;
+                            const imageField = sharedKey ? "image" : `svc_${n}_image`;
+                            const cardData = content?.[cardPage]?.[cardSec] || currentSections.services_cards;
+                            const numLabel = currentSections.services_cards[`svc_${n}_num`] || `0${n}`;
+
+                            return (
+                              <div key={n} className="bg-white border border-[#e3e2e8] rounded overflow-hidden shadow-sm">
+                                <div className="relative h-44">
+                                  <img
+                                    src={cardData[imageField] || currentSections.services_cards[`svc_${n}_image`]}
+                                    alt=""
+                                    style={elemStyle(cardSec, imageField, false, cardPage)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      selectElem(cardSec, imageField, "image", "IMG", cardPage);
+                                      setImagePopup({
+                                        pageKey: cardPage,
+                                        sectionKey: cardSec,
+                                        fieldKey: imageField,
+                                        currentSrc: cardData[imageField] || currentSections.services_cards[`svc_${n}_image`],
+                                      });
+                                    }}
+                                    className={`w-full h-full object-cover cursor-pointer border-2 ${
+                                      isSelectedElem(cardSec, imageField, cardPage)
+                                        ? "border-[#fe9201]"
+                                        : "border-transparent hover:border-[#fe9201]"
+                                    }`}
+                                  />
+                                  <span className="absolute top-3 left-3 bg-[#080300] text-white text-[10px] font-extrabold px-2 py-1 rounded">
+                                    {numLabel}
+                                  </span>
+                                  {sharedKey && (
+                                    <span className="absolute top-3 right-3 bg-sky-600/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
+                                      🔗 Synced
+                                    </span>
+                                  )}
                                 </div>
-                                <div
-                                  contentEditable
-                                  suppressContentEditableWarning
-                                  style={elemStyle("services_cards", `svc_${n}_title`)}
-                                  onBlur={(e) => updateSectionField("Home", "services_cards", `svc_${n}_title`, e.currentTarget.innerText)}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    selectElem("services_cards", `svc_${n}_title`, "text", "H3");
-                                  }}
-                                  className={`text-lg font-extrabold text-[#080300] outline-none rounded px-1 ${
-                                    isSelectedElem("services_cards", `svc_${n}_title`) ? "ring-2 ring-[#fe9201]" : ""
-                                  }`}
-                                >
-                                  {currentSections.services_cards[`svc_${n}_title`]}
+                                <div className="p-5 space-y-1.5">
+                                  <div className="text-[10px] font-bold uppercase text-[#fe9201]">
+                                    {numLabel} / Service
+                                  </div>
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    style={elemStyle(cardSec, titleField, false, cardPage)}
+                                    onBlur={(e) => updateSectionField(cardPage, cardSec, titleField, e.currentTarget.innerText)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      selectElem(cardSec, titleField, "text", "H3", cardPage);
+                                    }}
+                                    className={`text-lg font-extrabold text-[#080300] outline-none rounded px-1 ${
+                                      isSelectedElem(cardSec, titleField, cardPage) ? "ring-2 ring-[#fe9201]" : ""
+                                    }`}
+                                  >
+                                    {cardData[titleField] || currentSections.services_cards[`svc_${n}_title`]}
+                                  </div>
+                                  <p
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    style={elemStyle(cardSec, copyField, false, cardPage)}
+                                    onBlur={(e) => updateSectionField(cardPage, cardSec, copyField, e.currentTarget.innerText)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      selectElem(cardSec, copyField, "text", "P", cardPage);
+                                    }}
+                                    className={`text-xs text-[#626071] leading-relaxed outline-none rounded px-1 ${
+                                      isSelectedElem(cardSec, copyField, cardPage) ? "ring-2 ring-[#fe9201]" : ""
+                                    }`}
+                                  >
+                                    {cardData[copyField] || currentSections.services_cards[`svc_${n}_copy`]}
+                                  </p>
                                 </div>
-                                <p
-                                  contentEditable
-                                  suppressContentEditableWarning
-                                  style={elemStyle("services_cards", `svc_${n}_copy`)}
-                                  onBlur={(e) => updateSectionField("Home", "services_cards", `svc_${n}_copy`, e.currentTarget.innerText)}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    selectElem("services_cards", `svc_${n}_copy`, "text", "P");
-                                  }}
-                                  className={`text-xs text-[#626071] leading-relaxed outline-none rounded px-1 ${
-                                    isSelectedElem("services_cards", `svc_${n}_copy`) ? "ring-2 ring-[#fe9201]" : ""
-                                  }`}
-                                >
-                                  {currentSections.services_cards[`svc_${n}_copy`]}
-                                </p>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -1440,7 +1581,7 @@ export function WebflowStudio({
                     } ${isSelectedElem("featured_products", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
                   >
                     <div className="max-w-6xl mx-auto space-y-8">
-                      <div className={`flex justify-between gap-4 ${device === "mobile" ? "flex-col" : "items-end"}`}>
+                      <div className={`flex justify-between gap-4 flex-wrap ${device === "mobile" ? "flex-col" : "items-end"}`}>
                         <div className="space-y-2">
                           <div className="flex items-center gap-3 text-xs font-extrabold uppercase tracking-[1.38px] text-[#080300]">
                             <span className="w-9 h-0.5 bg-[#fe9201] inline-block"></span>
@@ -1459,6 +1600,9 @@ export function WebflowStudio({
                             >
                               {currentSections.featured_products.eyebrow}
                             </span>
+                            <span className="text-[9px] font-bold uppercase bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                              🔗 Synced with Products ({productsList.length})
+                            </span>
                           </div>
                           <h2
                             contentEditable
@@ -1476,61 +1620,139 @@ export function WebflowStudio({
                             {currentSections.featured_products.title}
                           </h2>
                         </div>
-                        <span
-                          contentEditable
-                          suppressContentEditableWarning
-                          style={elemStyle("featured_products", "view_all", true)}
-                          onBlur={(e) => updateSectionField("Home", "featured_products", "view_all", e.currentTarget.innerText)}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            selectElem("featured_products", "view_all", "text", "LINK");
-                          }}
-                          className={`text-xs font-extrabold uppercase tracking-wider text-[#080300] border-b-2 border-[#fe9201] pb-1 outline-none ${
-                            isSelectedElem("featured_products", "view_all") ? "ring-2 ring-[#fe9201]" : ""
-                          }`}
-                        >
-                          {currentSections.featured_products.view_all} →
-                        </span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const created = addProduct();
+                              selectElem("items", `${created.id}_name`, "text", "H3", "Products", created.id);
+                            }}
+                            className="px-3.5 py-2 bg-[#fe9201] hover:bg-[#e08200] text-[#080300] font-black text-[11px] uppercase tracking-wider rounded shadow cursor-pointer"
+                          >
+                            + Add Product
+                          </button>
+                          <span
+                            contentEditable
+                            suppressContentEditableWarning
+                            style={elemStyle("featured_products", "view_all", true)}
+                            onBlur={(e) => updateSectionField("Home", "featured_products", "view_all", e.currentTarget.innerText)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("featured_products", "view_all", "text", "LINK");
+                            }}
+                            className={`text-xs font-extrabold uppercase tracking-wider text-[#080300] border-b-2 border-[#fe9201] pb-1 outline-none ${
+                              isSelectedElem("featured_products", "view_all") ? "ring-2 ring-[#fe9201]" : ""
+                            }`}
+                          >
+                            {currentSections.featured_products.view_all} →
+                          </span>
+                        </div>
                       </div>
 
                       <div className={`grid gap-5 ${device === "mobile" ? "grid-cols-1" : "md:grid-cols-4"}`}>
-                        {[1, 2, 3, 4].map((n) => {
-                          const prodItems = content.Products?.items || defaultSections.Products.items;
-                          return (
-                            <div
-                              key={n}
+                        {productsList.slice(0, 4).map((prod, idx) => (
+                          <div
+                            key={prod.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectElem("items", `${prod.id}_name`, "text", "H3", "Products", prod.id);
+                            }}
+                            className={`border rounded overflow-hidden bg-white cursor-pointer group relative transition ${
+                              selectedElement.productId === prod.id
+                                ? "border-[#fe9201] ring-2 ring-[#fe9201]/40"
+                                : "border-[#e3e2e8] hover:border-[#fe9201]"
+                            }`}
+                          >
+                            <div className="absolute top-2 right-2 z-10 flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                              {idx > 0 && (
+                                <button
+                                  type="button"
+                                  title="Move Left"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    moveProduct(prod.id, -1);
+                                  }}
+                                  className="w-5 h-5 bg-black/75 hover:bg-[#fe9201] text-white hover:text-[#080300] rounded text-[9px] font-bold flex items-center justify-center cursor-pointer"
+                                >
+                                  ←
+                                </button>
+                              )}
+                              {idx < productsList.length - 1 && (
+                                <button
+                                  type="button"
+                                  title="Move Right"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    moveProduct(prod.id, 1);
+                                  }}
+                                  className="w-5 h-5 bg-black/75 hover:bg-[#fe9201] text-white hover:text-[#080300] rounded text-[9px] font-bold flex items-center justify-center cursor-pointer"
+                                >
+                                  →
+                                </button>
+                              )}
+                              {productsList.length > 1 && (
+                                <button
+                                  type="button"
+                                  title="Delete Product"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    deleteProduct(prod.id);
+                                  }}
+                                  className="px-1.5 h-5 bg-rose-600/90 hover:bg-rose-600 text-white rounded text-[9px] font-extrabold flex items-center justify-center cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+
+                            <img
+                              src={prod.image}
+                              alt={prod.name}
+                              style={elemStyle("items", `${prod.id}_image`, false, "Products")}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setActivePage("Products");
-                                setSelectedElement({
+                                selectElem("items", `${prod.id}_image`, "image", "IMG", "Products", prod.id);
+                                setImagePopup({
+                                  pageKey: "Products",
                                   sectionKey: "items",
-                                  fieldKey: `prod_${n}_name`,
-                                  type: "text",
-                                  tag: "H3",
+                                  fieldKey: `${prod.id}_image`,
+                                  currentSrc: prod.image,
+                                  productId: prod.id,
                                 });
                               }}
-                              title="Click to edit this product in the Products page editor"
-                              className="border border-[#e3e2e8] hover:border-[#fe9201] rounded overflow-hidden bg-white cursor-pointer group transition"
-                            >
-                              <img
-                                src={prodItems[`prod_${n}_image`]}
-                                alt={prodItems[`prod_${n}_name`]}
-                                className="w-full h-36 object-cover"
-                              />
-                              <div className="p-4">
-                                <div className="text-[10px] font-bold uppercase text-[#fe9201]">
-                                  {prodItems[`prod_${n}_cat`]}
-                                </div>
-                                <div className="font-extrabold text-[#080300] text-sm mt-1">
-                                  {prodItems[`prod_${n}_name`]}
-                                </div>
-                                <div className="text-[9px] text-[#888] group-hover:text-[#fe9201] mt-1 font-bold uppercase">
-                                  Edit in Products →
-                                </div>
+                              className="w-full h-36 object-cover cursor-pointer"
+                            />
+                            <div className="p-4 space-y-1">
+                              <div
+                                contentEditable
+                                suppressContentEditableWarning
+                                style={elemStyle("items", `${prod.id}_cat`, false, "Products")}
+                                onBlur={(e) => updateProduct(prod.id, { cat: e.currentTarget.innerText })}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectElem("items", `${prod.id}_cat`, "text", "TXT", "Products", prod.id);
+                                }}
+                                className="text-[10px] font-bold uppercase text-[#fe9201] outline-none rounded px-0.5"
+                              >
+                                {prod.cat}
+                              </div>
+                              <div
+                                contentEditable
+                                suppressContentEditableWarning
+                                style={elemStyle("items", `${prod.id}_name`, false, "Products")}
+                                onBlur={(e) => updateProduct(prod.id, { name: e.currentTarget.innerText })}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectElem("items", `${prod.id}_name`, "text", "H3", "Products", prod.id);
+                                }}
+                                className="font-extrabold text-[#080300] text-sm outline-none rounded px-0.5"
+                              >
+                                {prod.name}
                               </div>
                             </div>
-                          );
-                        })}
+                          </div>
+                        ))}
                       </div>
 
                       <div className="text-center">
@@ -1764,33 +1986,75 @@ export function WebflowStudio({
                           return (
                             <div
                               key={n}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActivePage("News");
-                                setSelectedElement({
-                                  sectionKey: "feed",
-                                  fieldKey: `art_${n}_title`,
-                                  type: "text",
-                                  tag: "H3",
-                                });
-                              }}
-                              title="Click to edit this article in the News page editor"
-                              className="border border-[#e3e2e8] hover:border-[#fe9201] rounded overflow-hidden bg-[#faf9f8] cursor-pointer group transition"
+                              className="border border-[#e3e2e8] hover:border-[#fe9201] rounded overflow-hidden bg-[#faf9f8] transition"
                             >
                               <img
                                 src={newsFeed[`art_${n}_image`]}
                                 alt={newsFeed[`art_${n}_title`]}
-                                className="w-full h-36 object-cover"
+                                style={elemStyle("feed", `art_${n}_image`, false, "News")}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectElem("feed", `art_${n}_image`, "image", "IMG", "News");
+                                  setImagePopup({
+                                    pageKey: "News",
+                                    sectionKey: "feed",
+                                    fieldKey: `art_${n}_image`,
+                                    currentSrc: newsFeed[`art_${n}_image`],
+                                  });
+                                }}
+                                className={`w-full h-36 object-cover cursor-pointer border-2 ${
+                                  isSelectedElem("feed", `art_${n}_image`, "News")
+                                    ? "border-[#fe9201]"
+                                    : "border-transparent hover:border-[#fe9201]"
+                                }`}
                               />
                               <div className="p-4 space-y-1.5">
-                                <div className="text-[10px] font-bold uppercase text-[#fe9201]">
-                                  {newsFeed[`art_${n}_cat`]} · {newsFeed[`art_${n}_date`]}
+                                <div className="text-[10px] font-bold uppercase text-[#fe9201] flex items-center gap-1">
+                                  <span
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    style={elemStyle("feed", `art_${n}_cat`, true, "News")}
+                                    onBlur={(e) => updateSectionField("News", "feed", `art_${n}_cat`, e.currentTarget.innerText)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      selectElem("feed", `art_${n}_cat`, "text", "TXT", "News");
+                                    }}
+                                    className="outline-none rounded px-0.5"
+                                  >
+                                    {newsFeed[`art_${n}_cat`]}
+                                  </span>
+                                  <span>·</span>
+                                  <span
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    style={elemStyle("feed", `art_${n}_date`, true, "News")}
+                                    onBlur={(e) => updateSectionField("News", "feed", `art_${n}_date`, e.currentTarget.innerText)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      selectElem("feed", `art_${n}_date`, "text", "TXT", "News");
+                                    }}
+                                    className="outline-none rounded px-0.5"
+                                  >
+                                    {newsFeed[`art_${n}_date`]}
+                                  </span>
                                 </div>
-                                <div className="text-sm font-extrabold text-[#080300] leading-snug">
+                                <div
+                                  contentEditable
+                                  suppressContentEditableWarning
+                                  style={elemStyle("feed", `art_${n}_title`, false, "News")}
+                                  onBlur={(e) => updateSectionField("News", "feed", `art_${n}_title`, e.currentTarget.innerText)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    selectElem("feed", `art_${n}_title`, "text", "H3", "News");
+                                  }}
+                                  className={`text-sm font-extrabold text-[#080300] leading-snug outline-none rounded px-0.5 ${
+                                    isSelectedElem("feed", `art_${n}_title`, "News") ? "ring-2 ring-[#fe9201]" : ""
+                                  }`}
+                                >
                                   {newsFeed[`art_${n}_title`]}
                                 </div>
-                                <div className="text-[9px] text-[#888] group-hover:text-[#fe9201] font-bold uppercase">
-                                  Edit in News →
+                                <div className="text-[9px] text-sky-700 font-bold uppercase">
+                                  🔗 Synced with News page
                                 </div>
                               </div>
                             </div>
@@ -1887,12 +2151,16 @@ export function WebflowStudio({
               <StudioInnerPages
                 activePage={activePage}
                 device={device}
+                content={content}
                 currentSections={currentSections}
                 isSelectedElem={isSelectedElem}
                 selectElem={selectElem}
-                elemStyle={elemStyle}
                 updateSectionField={updateSectionField}
                 setImagePopup={setImagePopup}
+                onAddProduct={() => addProduct()}
+                onUpdateProduct={updateProduct}
+                onDeleteProduct={deleteProduct}
+                onMoveProduct={moveProduct}
               />
             )}
           </div>
@@ -1932,7 +2200,16 @@ export function WebflowStudio({
                     type="text"
                     value={imagePopup.currentSrc}
                     onChange={(e) => {
-                      updateSectionField(activePage, imagePopup.sectionKey, imagePopup.fieldKey, e.target.value);
+                      if (imagePopup.productId) {
+                        updateProduct(imagePopup.productId, { image: e.target.value });
+                      } else {
+                        updateSectionField(
+                          imagePopup.pageKey || activePage,
+                          imagePopup.sectionKey,
+                          imagePopup.fieldKey,
+                          e.target.value,
+                        );
+                      }
                       setImagePopup({ ...imagePopup, currentSrc: e.target.value });
                     }}
                     className="w-full bg-[#181818] border border-[#3c3c3c] rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#fe9201]"
@@ -1992,21 +2269,26 @@ export function WebflowStudio({
             {rightTab === "style" && (
               <StyleInspectorPanel
                 activePage={activePage}
+                targetPage={targetPage}
                 selectedElement={selectedElement}
+                isSharedSection={Boolean(sharedDesc)}
+                sharedDescription={sharedDesc}
+                selectedProduct={selectedProduct}
+                productsList={productsList}
                 currentValue={
                   selectedElement.fieldKey === "_section"
                     ? ""
-                    : currentSections[selectedElement.sectionKey]?.[selectedElement.fieldKey] || ""
+                    : content?.[targetPage]?.[selectedElement.sectionKey]?.[selectedElement.fieldKey] || ""
                 }
                 currentStyle={getElementStyleConfig(
                   content,
-                  activePage,
+                  targetPage,
                   selectedElement.sectionKey,
                   selectedElement.fieldKey,
                 )}
                 onChangeValue={(val) =>
                   updateSectionField(
-                    activePage,
+                    targetPage,
                     selectedElement.sectionKey,
                     selectedElement.fieldKey,
                     val,
@@ -2014,19 +2296,38 @@ export function WebflowStudio({
                 }
                 onUpdateStyle={(patch) =>
                   updateElementStyle(
-                    activePage,
+                    targetPage,
                     selectedElement.sectionKey,
                     selectedElement.fieldKey,
                     patch,
                   )
                 }
-                onOpenImageModal={() =>
+                onOpenImageModal={() => {
+                  const src = selectedProduct
+                    ? selectedProduct.image
+                    : content?.[targetPage]?.[selectedElement.sectionKey]?.[selectedElement.fieldKey] || "";
                   setImagePopup({
+                    pageKey: targetPage,
                     sectionKey: selectedElement.sectionKey,
                     fieldKey: selectedElement.fieldKey,
-                    currentSrc:
-                      currentSections[selectedElement.sectionKey]?.[selectedElement.fieldKey] || "",
-                  })
+                    currentSrc: src,
+                    productId: selectedProduct?.id,
+                  });
+                }}
+                onAddProduct={() => {
+                  const created = addProduct();
+                  selectElem("items", `${created.id}_name`, "text", "H3", "Products", created.id);
+                }}
+                onUpdateProduct={updateProduct}
+                onDeleteProduct={(id) => {
+                  deleteProduct(id);
+                  if (selectedElement.productId === id) {
+                    selectElem("items", "_section", "section", "SEC", "Products");
+                  }
+                }}
+                onMoveProduct={moveProduct}
+                onSelectProduct={(prod) =>
+                  selectElem("items", `${prod.id}_name`, "text", "H3", "Products", prod.id)
                 }
               />
             )}
@@ -2041,9 +2342,13 @@ export function WebflowStudio({
                   <button
                     onClick={() =>
                       setImagePopup({
+                        pageKey: targetPage,
                         sectionKey: selectedElement.sectionKey,
                         fieldKey: selectedElement.fieldKey,
-                        currentSrc: currentSections[selectedElement.sectionKey]?.[selectedElement.fieldKey] || "",
+                        currentSrc: selectedProduct
+                          ? selectedProduct.image
+                          : content?.[targetPage]?.[selectedElement.sectionKey]?.[selectedElement.fieldKey] || "",
+                        productId: selectedProduct?.id,
                       })
                     }
                     className="w-full bg-[#fe9201] text-[#080300] font-black uppercase text-xs py-2 rounded-lg"

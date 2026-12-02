@@ -80,6 +80,19 @@ export function toReactCssStyle(
       css.display = "inline-block";
       css.width = cfg.width ? normalizeUnit(cfg.width, "px") : "100%";
     }
+  } else if (
+    options?.inlineTextAlignSupport &&
+    (cfg.marginTop ||
+      cfg.marginBottom ||
+      cfg.paddingTop ||
+      cfg.paddingBottom ||
+      cfg.width ||
+      cfg.maxWidth ||
+      cfg.height ||
+      cfg.backgroundColor ||
+      cfg.borderWidth)
+  ) {
+    css.display = "inline-block";
   }
   if (cfg.textTransform) css.textTransform = cfg.textTransform;
   if (cfg.fontStyle) css.fontStyle = cfg.fontStyle;

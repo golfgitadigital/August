@@ -121,9 +121,9 @@
 .eyebrow-text span,
 .eyebrow-text [contenteditable],
 .eyebrow [contenteditable] {
-  width: auto !important;
-  height: auto !important;
-  background: transparent !important;
+  width: auto;
+  height: auto;
+  background: transparent;
   display: inline-block;
   line-height: inherit;
   color: inherit;

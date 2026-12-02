@@ -6,6 +6,7 @@ import { AdminDashboard } from "./cms/AdminDashboard";
 import { AdminLogin, ADMIN_AUTH_KEY } from "./cms/AdminLogin";
 import { EditableText, EditableImage } from "./cms/VisualEditor";
 import { getElementStyle } from "./cms/styleUtils";
+import { getProductsList, type ProductItem } from "./cms/productUtils";
 
 const LangContext = createContext<{
   lang: Lang;
@@ -668,15 +669,27 @@ function Home() {
     ["globe", t.cred_multilingual],
   ];
   const svcCards = content.Home?.services_cards || {};
+  const sharedServiceSectionMap: Record<number, "fmcg" | "trading" | "mining"> = {
+    1: "fmcg",
+    2: "trading",
+    3: "mining",
+  };
   const dynamicHomeServices = homeServices.map((s, idx) => {
     const n = idx + 1;
+    const sharedSec = sharedServiceSectionMap[n];
+    const sharedData = sharedSec ? content.Services?.[sharedSec] : undefined;
     return {
       ...s,
       idx: n,
+      cmsPage: sharedSec ? "Services" : "Home",
+      cmsSection: sharedSec || "services_cards",
+      cmsImageField: sharedSec ? "image" : `svc_${n}_image`,
+      cmsTitleField: sharedSec ? "title" : `svc_${n}_title`,
+      cmsCopyField: sharedSec ? "copy" : `svc_${n}_copy`,
       n: svcCards[`svc_${n}_num`] || s.n,
-      title: svcCards[`svc_${n}_title`] || s.title,
-      copy: svcCards[`svc_${n}_copy`] || s.copy,
-      image: svcCards[`svc_${n}_image`] || s.image,
+      title: (sharedData?.title || svcCards[`svc_${n}_title`] || s.title) as string,
+      copy: (sharedData?.copy || svcCards[`svc_${n}_copy`] || s.copy) as string,
+      image: (sharedData?.image || svcCards[`svc_${n}_image`] || s.image) as string,
     };
   });
   const visibleServices = Array.from(
@@ -705,9 +718,9 @@ function Home() {
     >
       <div className="service-image">
         <EditableImage
-          page="Home"
-          section="services_cards"
-          field={`svc_${service.idx}_image`}
+          page={service.cmsPage}
+          section={service.cmsSection}
+          field={service.cmsImageField}
           alt={service.title}
           fallbackSrc={service.image}
         />
@@ -716,12 +729,12 @@ function Home() {
       <div className="service-body">
         <small>{service.n} / Service</small>
         <h3>
-          <EditableText page="Home" section="services_cards" field={`svc_${service.idx}_title`}>
+          <EditableText page={service.cmsPage} section={service.cmsSection} field={service.cmsTitleField}>
             {service.title}
           </EditableText>
         </h3>
         <p>
-          <EditableText page="Home" section="services_cards" field={`svc_${service.idx}_copy`}>
+          <EditableText page={service.cmsPage} section={service.cmsSection} field={service.cmsCopyField}>
             {service.copy}
           </EditableText>
         </p>
@@ -1206,6 +1219,7 @@ function Home() {
 function ProductPreview() {
   const { t } = useLang();
   const { content } = useCms();
+  const dynamicProducts = getProductsList(content);
   return (
     <section
       className="featured section-pad"
@@ -1233,8 +1247,8 @@ function ProductPreview() {
           </button>
         </div>
         <div className="product-grid">
-          {products.slice(0, 4).map((p, idx) => (
-            <ProductCard key={idx} idx={idx + 1} {...p} />
+          {dynamicProducts.slice(0, 4).map((p) => (
+            <ProductCard key={p.id} product={p} />
           ))}
         </div>
         <div className="center-action">
@@ -1254,39 +1268,49 @@ function ProductPreview() {
   );
 }
 
-function ProductCard(p: (typeof products)[number] & { idx?: number }) {
+function ProductCard({ product }: { product: ProductItem }) {
   const { t } = useLang();
-  const { content } = useCms();
-  const prodIndex = p.idx ?? 1;
-  const items = content.Products?.items || {};
-  const liveName = items[`prod_${prodIndex}_name`] || p.name;
-  const liveCat = items[`prod_${prodIndex}_cat`] || p.cat;
-  const liveImage = items[`prod_${prodIndex}_image`] || p.image;
   return (
     <article className="product-card">
       <div className="product-image">
         <EditableImage
           page="Products"
           section="items"
-          field={`prod_${prodIndex}_image`}
-          alt={liveName}
-          fallbackSrc={liveImage}
+          field={`${product.id}_image`}
+          alt={product.name}
+          fallbackSrc={product.image}
+          overrideSrc={product.image}
         />
         <span>
-          <EditableText page="Products" section="items" field={`prod_${prodIndex}_cat`}>
-            {liveCat}
+          <EditableText
+            page="Products"
+            section="items"
+            field={`${product.id}_cat`}
+            overrideValue={product.cat}
+          >
+            {product.cat}
           </EditableText>
         </span>
       </div>
       <div>
         <small>
-          <EditableText page="Products" section="items" field={`prod_${prodIndex}_cat`}>
-            {liveCat}
+          <EditableText
+            page="Products"
+            section="items"
+            field={`${product.id}_cat`}
+            overrideValue={product.cat}
+          >
+            {product.cat}
           </EditableText>
         </small>
         <h3>
-          <EditableText page="Products" section="items" field={`prod_${prodIndex}_name`}>
-            {liveName}
+          <EditableText
+            page="Products"
+            section="items"
+            field={`${product.id}_name`}
+            overrideValue={product.name}
+          >
+            {product.name}
           </EditableText>
         </h3>
         <button onClick={() => go("Contact")}>
@@ -1842,16 +1866,7 @@ function ServicesPage() {
 function ProductsPage() {
   const { content } = useCms();
   const [filter, setFilter] = useState("All");
-  const itemsMap = content.Products?.items || {};
-  const dynamicProducts = products.map((p, idx) => {
-    const n = idx + 1;
-    return {
-      idx: n,
-      name: itemsMap[`prod_${n}_name`] || p.name,
-      cat: itemsMap[`prod_${n}_cat`] || p.cat,
-      image: itemsMap[`prod_${n}_image`] || p.image,
-    };
-  });
+  const dynamicProducts = getProductsList(content);
   const cats = ["All", ...Array.from(new Set(dynamicProducts.map((p) => p.cat)))];
   return (
     <>
@@ -1899,7 +1914,7 @@ function ProductsPage() {
             {dynamicProducts
               .filter((p) => filter === "All" || p.cat === filter)
               .map((p) => (
-                <ProductCard key={p.idx} {...p} />
+                <ProductCard key={p.id} product={p} />
               ))}
           </div>
           <p className="catalogue-note">
@@ -2404,13 +2419,22 @@ function Footer() {
           <div>
             <h3>{t.footer_contact}</h3>
             <p>
-              <Icon name="phone" size={17} /> +255 700 000 000
+              <Icon name="phone" size={17} />{" "}
+              <EditableText page="Contact" section="info" field="phone">
+                +255 700 000 000
+              </EditableText>
             </p>
             <p>
-              <Icon name="mail" size={17} /> trade@augustaurea.co.tz
+              <Icon name="mail" size={17} />{" "}
+              <EditableText page="Contact" section="info" field="email">
+                trade@augustaurea.co.tz
+              </EditableText>
             </p>
             <p>
-              <Icon name="pin" size={17} /> Dar es Salaam, Tanzania
+              <Icon name="pin" size={17} />{" "}
+              <EditableText page="Contact" section="info" field="address">
+                Dar es Salaam, Tanzania
+              </EditableText>
             </p>
           </div>
           <div className="newsletter">

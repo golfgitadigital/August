@@ -222,6 +222,7 @@ app.post("/api/seo", async (req, res) => {
 
 // GET all sections
 app.get("/api/sections", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   if (isMysqlConnected && pool) {
     try {
       const [rows]: any = await pool.query("SELECT * FROM content_sections ORDER BY page_key, section_key");
