@@ -5,7 +5,11 @@ import { WebflowStudio } from "./cms/WebflowStudio";
 import { AdminDashboard } from "./cms/AdminDashboard";
 import { AdminLogin, ADMIN_AUTH_KEY } from "./cms/AdminLogin";
 import { EditableText, EditableImage } from "./cms/VisualEditor";
-import { getElementStyle } from "./cms/styleUtils";
+import {
+  getBannerLayerStyles,
+  getElementStyle,
+  getElementStyleConfig,
+} from "./cms/styleUtils";
 import { getProductsList, type ProductItem } from "./cms/productUtils";
 
 const LangContext = createContext<{
@@ -354,8 +358,17 @@ function Button({
   type?: "button" | "submit";
   style?: React.CSSProperties;
 }) {
+  const alignJustify =
+    style?.textAlign === "left"
+      ? "flex-start"
+      : style?.textAlign === "right"
+        ? "flex-end"
+        : style?.textAlign === "center"
+          ? "center"
+          : undefined;
+  const btnStyle = alignJustify ? { ...style, justifyContent: alignJustify } : style;
   return (
-    <button type={type} onClick={onClick} style={style} className={`btn ${outline ? "btn-outline" : ""}`}>
+    <button type={type} onClick={onClick} style={btnStyle} className={`btn ${outline ? "btn-outline" : ""}`}>
       {children}
       <Icon name="arrow" size={17} />
     </button>
@@ -559,10 +572,18 @@ function InnerHero({
   image: string;
 }) {
   const { content } = useCms();
+  const banner = getBannerLayerStyles(content, page, "hero", "image", "#080300e3");
   return (
-    <section className="inner-hero" style={getElementStyle(content, page, "hero", "_section")}>
-      <EditableImage page={page} section="hero" field="image" alt="" fallbackSrc={image} />
-      <div className="inner-hero-overlay" />
+    <section className="inner-hero" style={banner.sectionStyle}>
+      <EditableImage
+        page={page}
+        section="hero"
+        field="image"
+        alt=""
+        fallbackSrc={image}
+        style={banner.imageStyle}
+      />
+      <div className="inner-hero-overlay" style={banner.overlayStyle} />
       <div className="container inner-hero-content">
         <Eyebrow light>
           <EditableText page={page} section="hero" field="eyebrow">
@@ -745,17 +766,22 @@ function Home() {
     </article>
   );
 
+  const heroBanner = getBannerLayerStyles(content, "Home", "hero", "bg_image", "#080300d9");
+  const heroTitle2Cfg = getElementStyleConfig(content, "Home", "hero", "title_2");
+  const heroTitle2Align = heroTitle2Cfg.textAlign;
+
   return (
     <>
-      <section className="hero" style={getElementStyle(content, "Home", "hero", "_section")}>
+      <section className="hero" style={heroBanner.sectionStyle}>
         <EditableImage
           page="Home"
           section="hero"
           field="bg_image"
           alt="Cargo port supporting regional trade"
           fallbackSrc={IMG.port}
+          style={heroBanner.imageStyle}
         />
-        <div className="hero-overlay" />
+        <div className="hero-overlay" style={heroBanner.overlayStyle} />
         <div className="container hero-content">
           <Eyebrow light>
             <EditableText page="Home" section="hero" field="eyebrow">
@@ -767,10 +793,23 @@ function Home() {
               {t.hero_title_1}
             </EditableText>
             <br />
-            <EditableText page="Home" section="hero" field="title_2">
-              {t.hero_title_2}
-            </EditableText>
-            <span className="hero-dot">.</span>
+            <span
+              style={
+                heroTitle2Align
+                  ? { display: "inline-block", width: "100%", textAlign: heroTitle2Align }
+                  : undefined
+              }
+            >
+              <EditableText
+                page="Home"
+                section="hero"
+                field="title_2"
+                inlineTextAlignSupport={false}
+              >
+                {t.hero_title_2}
+              </EditableText>
+              <span className="hero-dot">.</span>
+            </span>
           </h1>
           <p>
             <EditableText page="Home" section="hero" field="copy">
@@ -876,8 +915,12 @@ function Home() {
                 {t.who_copy}
               </EditableText>
             </p>
-            <button className="text-link" onClick={() => go("About")}>
-              <EditableText page="Home" section="who" field="link_text">
+            <button
+              className="text-link"
+              style={getElementStyle(content, "Home", "who", "link_text")}
+              onClick={() => go("About")}
+            >
+              <EditableText page="Home" section="who" field="link_text" disableCmsStyle>
                 {t.who_link}
               </EditableText>{" "}
               <Icon name="arrow" size={18} />
@@ -1115,10 +1158,26 @@ function Home() {
         </div>
       </section>
 
-      <section className="commitments" style={getElementStyle(content, "Home", "commitments", "_section")}>
-        <div className="commit-main">
-          <EditableImage page="Home" section="commitments" field="bg_image" alt="" fallbackSrc={IMG.warehouse} />
-          <div className="commit-overlay" />
+      {(() => {
+        const commitBanner = getBannerLayerStyles(
+          content,
+          "Home",
+          "commitments",
+          "bg_image",
+          "rgba(8, 3, 0, 0.91)",
+        );
+        return (
+          <section className="commitments" style={commitBanner.sectionStyle}>
+            <div className="commit-main">
+              <EditableImage
+                page="Home"
+                section="commitments"
+                field="bg_image"
+                alt=""
+                fallbackSrc={IMG.warehouse}
+                style={commitBanner.imageStyle}
+              />
+              <div className="commit-overlay" style={commitBanner.overlayStyle} />
           <div className="commit-content-wrap">
             <div className="commit-copy">
               <SectionTitle
@@ -1207,6 +1266,8 @@ function Home() {
           />
         </div>
       </section>
+        );
+      })()}
 
       <ProductPreview />
       <Leadership />
@@ -1239,8 +1300,12 @@ function ProductPreview() {
               </EditableText>
             }
           />
-          <button className="text-link" onClick={() => go("Products")}>
-            <EditableText page="Home" section="featured_products" field="view_all">
+          <button
+            className="text-link"
+            style={getElementStyle(content, "Home", "featured_products", "view_all")}
+            onClick={() => go("Products")}
+          >
+            <EditableText page="Home" section="featured_products" field="view_all" disableCmsStyle>
               {t.feat_view_all}
             </EditableText>{" "}
             <Icon name="arrow" size={18} />
@@ -1270,6 +1335,7 @@ function ProductPreview() {
 
 function ProductCard({ product }: { product: ProductItem }) {
   const { t } = useLang();
+  const { content } = useCms();
   return (
     <article className="product-card">
       <div className="product-image">
@@ -1313,8 +1379,11 @@ function ProductCard({ product }: { product: ProductItem }) {
             {product.name}
           </EditableText>
         </h3>
-        <button onClick={() => go("Contact")}>
-          <EditableText page="Products" section="catalogue" field="enquire_text">
+        <button
+          style={getElementStyle(content, "Products", "catalogue", "enquire_text")}
+          onClick={() => go("Contact")}
+        >
+          <EditableText page="Products" section="catalogue" field="enquire_text" disableCmsStyle>
             {t.feat_enquire}
           </EditableText>{" "}
           <Icon name="arrow" size={17} />
@@ -1455,8 +1524,12 @@ function NewsPreview() {
               </EditableText>
             }
           />
-          <button className="text-link" onClick={() => go("News")}>
-            <EditableText page="Home" section="news_preview" field="view_all">
+          <button
+            className="text-link"
+            style={getElementStyle(content, "Home", "news_preview", "view_all")}
+            onClick={() => go("News")}
+          >
+            <EditableText page="Home" section="news_preview" field="view_all" disableCmsStyle>
               {t.news_view_all}
             </EditableText>{" "}
             <Icon name="arrow" size={18} />
@@ -1512,8 +1585,11 @@ function ArticleCard({
             {a.title}
           </EditableText>
         </h3>
-        <button onClick={() => go("News")}>
-          <EditableText page="News" section="feed" field="read_more">
+        <button
+          style={getElementStyle(content, "News", "feed", "read_more")}
+          onClick={() => go("News")}
+        >
+          <EditableText page="News" section="feed" field="read_more" disableCmsStyle>
             {t.news_read_more}
           </EditableText>{" "}
           <Icon name="arrow" size={17} />

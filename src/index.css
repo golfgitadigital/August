@@ -65,6 +65,12 @@
   letter-spacing: 0.05em;
   transition: 0.25s;
 }
+.btn > span,
+.text-link > span,
+.product-card button > span,
+.article button > span {
+  text-decoration: inherit;
+}
 .btn:hover {
   background: #d97800;
   border-color: #d97800;

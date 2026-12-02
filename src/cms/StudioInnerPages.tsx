@@ -1,5 +1,11 @@
 import React from "react";
-import { getElementStyle } from "./styleUtils";
+import {
+  getBannerLayerStyles,
+  getElementStyle,
+  getElementStyleConfig,
+  getInheritedSectionStyleConfig,
+  toReactCssStyle,
+} from "./styleUtils";
 import { getProductsList, type ProductItem } from "./productUtils";
 
 interface StudioInnerPagesProps {
@@ -48,7 +54,19 @@ export function StudioInnerPages({
     field: string,
     inlineTextAlignSupport = false,
     pageOverride?: string,
-  ) => getElementStyle(content, pageOverride || activePage, sec, field, { inlineTextAlignSupport });
+  ) => {
+    const pKey = pageOverride || activePage;
+    if (field === "_section" || field.includes("image") || field.includes("img_")) {
+      return getElementStyle(content, pKey, sec, field, { inlineTextAlignSupport });
+    }
+    return toReactCssStyle(
+      {
+        ...getInheritedSectionStyleConfig(content, pKey, sec),
+        ...getElementStyleConfig(content, pKey, sec, field),
+      },
+      { inlineTextAlignSupport },
+    );
+  };
 
   const EditableSpan = ({
     sec,
@@ -94,10 +112,12 @@ export function StudioInnerPages({
   return (
     <div className="space-y-0">
       {/* 1. SHARED INNER HERO */}
-      {currentSections.hero && (
+      {currentSections.hero && (() => {
+        const heroBanner = getBannerLayerStyles(content, activePage, "hero", "image", "#080300e3");
+        return (
         <div
           onClick={() => selectElem("hero", "_section", "section", "SEC")}
-          style={elemStyle("hero", "_section")}
+          style={heroBanner.sectionStyle}
           className={`relative bg-[#080300] text-white border-b border-white/10 overflow-hidden transition-all cursor-pointer ${
             isMobile ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
           } ${isSelectedElem("hero", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
@@ -109,20 +129,21 @@ export function StudioInnerPages({
               "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?auto=format&fit=crop&w=1400&q=80"
             }
             alt=""
-            style={elemStyle("hero", currentSections.hero.image ? "image" : "bg_image")}
+            style={heroBanner.imageStyle}
             onClick={(e) => {
               e.stopPropagation();
-              const imgField = currentSections.hero.image ? "image" : "bg_image";
+              const imgField = "image";
               selectElem("hero", imgField, "image", "IMG");
               setImagePopup({
                 pageKey: activePage,
                 sectionKey: "hero",
                 fieldKey: imgField,
-                currentSrc: currentSections.hero[imgField],
+                currentSrc: currentSections.hero.image || currentSections.hero.bg_image,
               });
             }}
-            className="absolute inset-0 w-full h-full object-cover opacity-20 hover:opacity-35 transition cursor-pointer"
+            className="absolute inset-0 w-full h-full object-cover transition cursor-pointer"
           />
+          <div className="absolute inset-0 pointer-events-none" style={heroBanner.overlayStyle} />
           <div className={`relative z-10 space-y-3 ${isMobile ? "max-w-full" : "max-w-3xl"}`}>
             <div className="flex items-center gap-3.5 text-xs font-extrabold uppercase tracking-[1.38px] text-white">
               <span className="w-9 h-0.5 bg-[#fe9201] inline-block shrink-0" />
@@ -160,7 +181,8 @@ export function StudioInnerPages({
             </p>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* 2. ABOUT PAGE VISUAL SECTIONS */}
       {activePage === "About" && (

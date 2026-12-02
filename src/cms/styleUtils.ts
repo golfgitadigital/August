@@ -90,7 +90,10 @@ export function toReactCssStyle(
       cfg.maxWidth ||
       cfg.height ||
       cfg.backgroundColor ||
-      cfg.borderWidth)
+      cfg.borderWidth ||
+      cfg.borderRadius ||
+      cfg.lineHeight ||
+      (cfg.opacity !== undefined && cfg.opacity !== ""))
   ) {
     css.display = "inline-block";
   }
@@ -140,6 +143,73 @@ export function getElementStyle(
   options?: { inlineTextAlignSupport?: boolean },
 ): React.CSSProperties | undefined {
   return toReactCssStyle(getElementStyleConfig(content, pageKey, sectionKey, fieldKey), options);
+}
+
+/**
+ * Extracts typography and text-color overrides set on `_section` so child
+ * elements (whose CSS rules like `.section-title h2` or `.hero h1` normally
+ * specify fixed colors/weights) respect section-level styling cleanly.
+ */
+export function getInheritedSectionStyleConfig(
+  content: Record<string, Record<string, any>>,
+  pageKey: string,
+  sectionKey: string,
+): ElementStyleConfig {
+  const sec = getElementStyleConfig(content, pageKey, sectionKey, "_section");
+  const inherited: ElementStyleConfig = {};
+  if (sec.fontFamily) inherited.fontFamily = sec.fontFamily;
+  if (sec.fontWeight) inherited.fontWeight = sec.fontWeight;
+  if (sec.lineHeight) inherited.lineHeight = sec.lineHeight;
+  if (sec.letterSpacing) inherited.letterSpacing = sec.letterSpacing;
+  if (sec.color) inherited.color = sec.color;
+  if (sec.textAlign) inherited.textAlign = sec.textAlign;
+  if (sec.textTransform) inherited.textTransform = sec.textTransform;
+  if (sec.fontStyle) inherited.fontStyle = sec.fontStyle;
+  if (sec.textDecoration) inherited.textDecoration = sec.textDecoration;
+  return inherited;
+}
+
+/**
+ * Computes consistent section, background-image, and overlay styles for Hero,
+ * InnerHero, and Commitments banners across both Studio and Frontend so setting
+ * `_section` Background Fill to `transparent` or a custom tint removes/updates
+ * the dark overlay everywhere.
+ */
+export function getBannerLayerStyles(
+  content: Record<string, Record<string, any>>,
+  pageKey: string,
+  sectionKey: string,
+  imageFieldKey: string,
+  defaultOverlayColor: string,
+): {
+  sectionStyle: React.CSSProperties | undefined;
+  overlayStyle: React.CSSProperties;
+  imageStyle: React.CSSProperties | undefined;
+} {
+  const sectionCfg = getElementStyleConfig(content, pageKey, sectionKey, "_section");
+  const imageCfg = getElementStyleConfig(content, pageKey, sectionKey, imageFieldKey);
+  const sectionStyle = toReactCssStyle(sectionCfg);
+  const imageStyle = toReactCssStyle(imageCfg);
+
+  const bg = sectionCfg.backgroundColor?.trim();
+  let overlayStyle: React.CSSProperties;
+
+  if (bg === "transparent") {
+    overlayStyle = { backgroundColor: "transparent", background: "transparent" };
+  } else if (bg) {
+    const hasAlpha =
+      bg.startsWith("rgba(") ||
+      bg.startsWith("hsla(") ||
+      /^#[0-9a-fA-F]{8}$/.test(bg) ||
+      /^#[0-9a-fA-F]{4}$/.test(bg);
+    overlayStyle = hasAlpha
+      ? { backgroundColor: bg }
+      : { backgroundColor: bg, opacity: 0.78 };
+  } else {
+    overlayStyle = { backgroundColor: defaultOverlayColor };
+  }
+
+  return { sectionStyle, overlayStyle, imageStyle };
 }
 
 /**

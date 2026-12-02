@@ -3,7 +3,13 @@ import { useCms } from "./CmsContext";
 import { defaultSections } from "./defaultContent";
 import { StyleInspectorPanel } from "./StyleInspectorPanel";
 import { StudioInnerPages } from "./StudioInnerPages";
-import { getElementStyle, getElementStyleConfig } from "./styleUtils";
+import {
+  getBannerLayerStyles,
+  getElementStyle,
+  getElementStyleConfig,
+  getInheritedSectionStyleConfig,
+  toReactCssStyle,
+} from "./styleUtils";
 import { getProductsList, type ProductItem } from "./productUtils";
 
 type DeviceMode = "desktop" | "tablet" | "mobile";
@@ -142,10 +148,21 @@ export function WebflowStudio({
     fieldKey: string,
     inlineTextAlignSupport = false,
     pageKey?: string,
-  ) =>
-    getElementStyle(content, pageKey || activePage, sectionKey, fieldKey, {
-      inlineTextAlignSupport,
-    });
+  ) => {
+    const pKey = pageKey || activePage;
+    if (fieldKey === "_section" || fieldKey.includes("image") || fieldKey.includes("img_")) {
+      return getElementStyle(content, pKey, sectionKey, fieldKey, {
+        inlineTextAlignSupport,
+      });
+    }
+    return toReactCssStyle(
+      {
+        ...getInheritedSectionStyleConfig(content, pKey, sectionKey),
+        ...getElementStyleConfig(content, pKey, sectionKey, fieldKey),
+      },
+      { inlineTextAlignSupport },
+    );
+  };
 
   return (
     <div className="admin-portal fixed inset-0 bg-[#121212] text-[#d1d1d1] flex flex-col font-sans select-none overflow-hidden z-[999999]">
@@ -509,10 +526,12 @@ export function WebflowStudio({
             {activePage === "Home" && (
               <div className="space-y-0">
                 {/* 1. Hero Section */}
-                {currentSections.hero && (
+                {currentSections.hero && (() => {
+                  const heroBanner = getBannerLayerStyles(content, "Home", "hero", "bg_image", "#080300d9");
+                  return (
                   <div
                     onClick={() => selectElem("hero", "_section", "section", "SEC")}
-                    style={elemStyle("hero", "_section")}
+                    style={heroBanner.sectionStyle}
                     className={`relative overflow-hidden bg-[#080300] text-white group cursor-pointer border-2 transition-all ${
                       isSelectedElem("hero", "_section")
                         ? "border-[#fe9201]"
@@ -522,16 +541,17 @@ export function WebflowStudio({
                     <img
                       src={currentSections.hero.bg_image || "https://images.unsplash.com/photo-1786207289475-e08d256f0258?auto=format&fit=crop&w=1800&q=85"}
                       alt=""
-                      style={elemStyle("hero", "bg_image")}
+                      style={heroBanner.imageStyle}
                       onClick={(e) => {
                         e.stopPropagation();
                         selectElem("hero", "bg_image", "image", "IMG");
-                        setImagePopup({ sectionKey: "hero", fieldKey: "bg_image", currentSrc: currentSections.hero.bg_image });
+                        setImagePopup({ pageKey: "Home", sectionKey: "hero", fieldKey: "bg_image", currentSrc: currentSections.hero.bg_image });
                       }}
-                      className={`absolute inset-0 w-full h-full object-cover opacity-25 hover:opacity-40 transition cursor-pointer ${
+                      className={`absolute inset-0 w-full h-full object-cover transition cursor-pointer ${
                         isSelectedElem("hero", "bg_image") ? "ring-2 ring-[#fe9201]" : ""
                       }`}
                     />
+                    <div className="absolute inset-0 pointer-events-none" style={heroBanner.overlayStyle} />
                     <div className={`relative z-10 space-y-4 ${device === "mobile" ? "max-w-full" : "max-w-3xl"}`}>
                       <div className="flex items-center gap-3.5 text-xs font-extrabold uppercase tracking-[1.38px] text-white">
                         <span className="w-9 h-0.5 bg-[#fe9201] inline-block shrink-0"></span>
@@ -691,7 +711,8 @@ export function WebflowStudio({
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* 2. Credentials Bar */}
                 {currentSections.credentials && (
@@ -1354,10 +1375,12 @@ export function WebflowStudio({
                 )}
 
                 {/* 7. Commitments Dark Section */}
-                {currentSections.commitments && (
+                {currentSections.commitments && (() => {
+                  const commitBanner = getBannerLayerStyles(content, "Home", "commitments", "bg_image", "rgba(8, 3, 0, 0.91)");
+                  return (
                   <div
                     onClick={() => selectElem("commitments", "_section", "section", "SEC")}
-                    style={elemStyle("commitments", "_section")}
+                    style={commitBanner.sectionStyle}
                     className={`bg-[#080300] text-white border-t border-white/10 relative overflow-hidden transition-all cursor-pointer ${
                       device === "mobile" ? "py-12 px-6" : device === "tablet" ? "py-16 px-8" : "py-20 px-12"
                     } ${isSelectedElem("commitments", "_section") ? "ring-2 ring-inset ring-[#fe9201]" : ""}`}
@@ -1365,18 +1388,20 @@ export function WebflowStudio({
                     <img
                       src={currentSections.commitments.bg_image || "https://images.unsplash.com/photo-1587293852726-70cdb56c2866?auto=format&fit=crop&w=1400&q=80"}
                       alt=""
-                      style={elemStyle("commitments", "bg_image")}
+                      style={commitBanner.imageStyle}
                       onClick={(e) => {
                         e.stopPropagation();
                         selectElem("commitments", "bg_image", "image", "IMG");
                         setImagePopup({
+                          pageKey: "Home",
                           sectionKey: "commitments",
                           fieldKey: "bg_image",
                           currentSrc: currentSections.commitments.bg_image,
                         });
                       }}
-                      className="absolute inset-0 w-full h-full object-cover opacity-15 hover:opacity-25 transition cursor-pointer"
+                      className="absolute inset-0 w-full h-full object-cover transition cursor-pointer"
                     />
+                    <div className="absolute inset-0 pointer-events-none" style={commitBanner.overlayStyle} />
                     <div className={`relative z-10 max-w-6xl mx-auto items-center ${
                       device === "mobile" ? "grid grid-cols-1 gap-8" : "grid md:grid-cols-2 gap-12"
                     }`}>
@@ -1569,7 +1594,8 @@ export function WebflowStudio({
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* 8. Featured Products Preview */}
                 {currentSections.featured_products && (

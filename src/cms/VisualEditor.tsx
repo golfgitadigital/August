@@ -1,6 +1,11 @@
 import React from "react";
 import { useCms } from "./CmsContext";
-import { getElementStyle } from "./styleUtils";
+import {
+  getElementStyle,
+  getElementStyleConfig,
+  getInheritedSectionStyleConfig,
+  toReactCssStyle,
+} from "./styleUtils";
 
 export function EditableText({
   page,
@@ -10,6 +15,7 @@ export function EditableText({
   className = "",
   style,
   disableCmsStyle = false,
+  inlineTextAlignSupport = true,
   overrideValue,
   children,
 }: {
@@ -20,6 +26,7 @@ export function EditableText({
   className?: string;
   style?: React.CSSProperties;
   disableCmsStyle?: boolean;
+  inlineTextAlignSupport?: boolean;
   overrideValue?: string;
   children?: React.ReactNode;
 }) {
@@ -27,7 +34,13 @@ export function EditableText({
   const value = overrideValue !== undefined ? overrideValue : (content[page]?.[section]?.[field] ?? children);
   const cmsStyle = disableCmsStyle
     ? undefined
-    : getElementStyle(content, page, section, field, { inlineTextAlignSupport: true });
+    : toReactCssStyle(
+        {
+          ...getInheritedSectionStyleConfig(content, page, section),
+          ...getElementStyleConfig(content, page, section, field),
+        },
+        { inlineTextAlignSupport },
+      );
   const mergedStyle = cmsStyle || style ? { ...cmsStyle, ...style } : undefined;
 
   if (!isAdminMode) {
